@@ -1,0 +1,189 @@
+<!doctype html>
+<html lang="zh-Hans">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#fdfbf5">
+  <meta name="referrer" content="no-referrer">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'none';object-src 'none';frame-src 'none';form-action 'none';script-src 'self';style-src 'self' 'unsafe-inline';img-src 'self' data: blob:;font-src 'self';connect-src 'self' https: http://localhost:* http://127.0.0.1:*;worker-src 'self' blob:">
+  <title>观点地图 — 把争论摊开，立场你来定</title>
+  <meta name="description" content="导入公众号、X、网页或一篇文档。读懂争议、立场与依据，点回原文，再自己想一遍。">
+  <meta property="og:type" content="website">
+  <meta property="og:locale" content="zh_CN">
+  <meta property="og:title" content="观点地图">
+  <meta property="og:description" content="看看各方在争什么。至于你站哪一边，只有你能回答。">
+  <meta property="og:image" content="https://kayshen-x.github.io/opinion-map/art/share.jpg">
+  <meta property="og:url" content="https://kayshen-x.github.io/opinion-map/">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="观点地图。他们在争什么？你站哪一边？">
+  <meta name="twitter:title" content="观点地图">
+  <meta name="twitter:description" content="导入文章，看清各方的理由，判断留给你自己。">
+  <meta name="twitter:image" content="https://kayshen-x.github.io/opinion-map/art/share.jpg">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="canonical" href="https://kayshen-x.github.io/opinion-map/">
+  <link rel="icon" href="./art/icon.svg" type="image/svg+xml">
+  <link rel="preload" as="image" href="./art/thinker.webp">
+  <link rel="stylesheet" href="./ui.css?v=199368706dd9">
+  <script type="module" src="./app.js?v=d6d3d0c5a11d"></script>
+</head>
+<body>
+<div id="app">
+ <header class="bar">
+  <button id="home" class="brand" title="回到内置示例"><img alt="" width="54" height="40" src="./art/icon.svg"><span>观点地图</span></button>
+  <nav class="nav" aria-label="阅读工具">
+   <button class="navitem" data-action="history" aria-label="阅读记录" title="阅读记录"><i data-i="BookOpen"></i><span>阅读记录</span></button>
+   <button class="navitem" data-action="settings" aria-label="设置" title="设置模型和阅读偏好"><i data-i="Settings"></i><span>设置</span></button>
+   <div class="navline"></div>
+   <button class="btn ink importOpen" data-action="import"><i data-i="Plus"></i><span>导入文章</span></button>
+  </nav>
+ </header>
+ <div id="mobileNav" class="switch" aria-label="视图">
+  <button data-panel="map" aria-pressed="true"><i data-i="Map"></i>观点地图</button>
+  <button data-panel="think" aria-pressed="false"><i data-i="PencilLine"></i>我的思考</button>
+ </div>
+ <div id="workspace" data-mobile="map">
+  <main id="mapPanel">
+   <div class="articleHead">
+    <div class="trail">
+     <div class="tracking"><span id="origin">示例文章</span><i class="mini-line"></i><button class="smallLink" data-action="source">查看原文<i data-i="ArrowUpRight"></i></button>
+      <button id="analysisBadge" class="smallLink subtle" data-action="about" hidden></button>
+     </div>
+     <div class="mapActions">
+      <button class="smallLink" id="redo" data-action="reanalyze" aria-label="重新分析" title="用当前设置重新分析" hidden><i data-i="RefreshCw"></i><span>重新分析</span></button>
+      <button class="smallLink" data-action="export" aria-label="导出地图和笔记"><i data-i="Upload"></i><span>导出</span></button>
+     </div>
+    </div>
+    <h1 id="articleTitle"></h1>
+    <p id="articleHint" hidden></p>
+   </div>
+   <div id="viewWrap">
+    <div id="diagram" tabindex="0" aria-label="可拖动观点地图，按加减号缩放，按数字零适应窗口"></div>
+    <div id="smallTree"></div>
+   </div>
+   <div class="mapFooter">
+    <div class="zoom" aria-label="视图控制">
+     <button id="smaller" title="缩小" aria-label="缩小"><i data-i="Minus"></i></button>
+     <button id="zoomValue" title="恢复适合窗口的比例" aria-label="适应窗口">100%</button>
+     <button id="larger" title="放大" aria-label="放大"><i data-i="Plus"></i></button>
+     <span class="rule"></span>
+     <button id="focus" title="只看地图"><i data-i="Maximize"></i><span>全屏</span></button>
+    </div>
+    <span class="footHint"><i data-i="MousePointer2"></i> 点开理由，回到原文</span>
+    <button id="phoneThink" class="btn blue">我来选边<i data-i="ArrowRight"></i></button>
+   </div>
+  </main>
+  <aside id="thought" aria-label="我的思考"></aside>
+ </div>
+</div>
+<dialog id="importDlg" class="popup wide" aria-labelledby="inputTitle">
+ <form id="readingForm" novalidate autocomplete="off">
+  <div class="popupTop"><h2 id="inputTitle">导入文章</h2><button class="iconBtn" type="button" data-close aria-label="关闭导入"><i data-i="X"></i></button></div>
+  <section id="composeInput">
+   <div class="tabs" aria-label="导入方式">
+    <button type="button" data-tab="link" aria-pressed="true"><i data-i="Link2"></i>文章链接</button>
+    <button type="button" data-tab="text" aria-pressed="false"><i data-i="AlignLeft"></i>粘贴正文</button>
+    <button type="button" data-tab="file" aria-pressed="false"><i data-i="FileUp"></i>本地文件</button>
+   </div>
+   <div class="tabbody" id="tab-link">
+    <label class="field" for="url">公开文章地址</label>
+    <input id="url" type="url" spellcheck="false" placeholder="粘贴公众号、X 帖子或其他网页链接" maxlength="4096">
+    <p class="hint" id="readerNote"></p>
+    <label class="tickline"><input id="useReader" type="checkbox" checked>允许使用公开链接解析服务</label>
+   </div>
+   <div class="tabbody" id="tab-text" hidden>
+    <label class="field" for="articleName">文章标题 <span>可选</span></label>
+    <input id="articleName" maxlength="140" placeholder="留空时从正文提取">
+    <label class="field spread" for="articleText">文章正文 <span id="counter">0 字</span></label>
+    <textarea id="articleText" rows="8" spellcheck="false" placeholder="粘贴全文或一段想仔细读的文字，支持 Markdown。"></textarea>
+   </div>
+   <div class="tabbody" id="tab-file" hidden>
+    <input id="upload" type="file" accept=".md,.markdown,.mdx,.txt,.text,.html,.htm,.docx,.pdf" hidden>
+    <button type="button" id="dropArea" class="dropArea">
+     <i data-i="FolderOpen"></i><strong>点这里选文件，或直接拖进来</strong>
+     <span>Markdown、TXT、HTML、DOCX、文字版 PDF</span>
+     <span>最多 14 MB，正文不超过 8 万字</span>
+    </button>
+   </div>
+   <div id="exampleLinks">
+     <span>没带文章？</span><button type="button" data-sample="four">试读《要把周五还给员工吗？》<i data-i="ArrowUpRight"></i></button>
+   </div>
+  </section>
+  <section id="previewInput" hidden>
+   <div class="spread subline"><button class="smallLink" id="backInput" type="button"><i data-i="ArrowLeft"></i>重新导入</button><span id="readMeta"></span></div>
+   <h3 id="readHeading"></h3>
+   <div id="readPreview"></div><p class="hint" id="readInfo"></p>
+   <button class="smallLink" id="editBody" type="button"><i data-i="Pencil"></i>检查或修改正文</button>
+  </section>
+  <section id="analysisProgress" aria-live="polite" hidden>
+    <div class="loaderIllo"><img src="./art/thinker.webp" alt=""></div>
+    <h3 id="phase"></h3>
+    <progress id="progress" max="100" value="5"></progress>
+    <p class="hint" id="phaseText"></p>
+  </section>
+  <div class="formNotice" id="importError" role="alert" hidden></div>
+  <div id="quickFix" hidden><button type="button" class="smallLink" data-tab="text">改用粘贴正文</button><button type="button" class="smallLink" data-tab="file">改用本地文件</button></div>
+  <div class="popupEnd">
+   <button type="button" id="changeEngine" data-action="settings" class="smallLink"><i data-i="Settings2"></i><span>原句速读</span></button>
+   <button type="submit" id="submitDoc" class="btn blue"><span>读取文章</span><i data-i="ArrowRight"></i></button>
+   <button type="button" class="btn secondary" id="stop" hidden>停止</button>
+  </div>
+  <div class="hint" id="whereData"></div>
+ </form>
+</dialog>
+<dialog id="settingsDlg" class="popup" aria-labelledby="setTitle">
+ <div class="popupTop"><h2 id="setTitle">分析设置</h2><button class="iconBtn" data-close aria-label="关闭设置"><i data-i="X"></i></button></div>
+ <label for="engine" class="field">分析方式</label>
+ <select id="engine"><option value="quick">原句速读（无需密钥）</option><option value="local" hidden>本机模型（Qwen3 4B）</option><option value="api">自配 API Key</option></select>
+ <p id="engineNote" class="hint"></p>
+ <div id="modelDetail" hidden>
+  <div class="fieldPair">
+   <div><label for="vendor" class="field">服务商</label><select id="vendor"></select></div>
+   <div><label for="protocol" class="field">接口协议</label><select id="protocol"></select></div>
+  </div>
+  <label for="base" class="field">接口地址 <span>Base URL 或完整路径</span></label>
+  <input autocomplete="off" type="url" id="base" spellcheck="false" maxlength="512" placeholder="https://api.example.com/v1">
+  <p id="endpoint" class="hint mono"></p>
+  <label for="model" class="field">模型 ID</label>
+  <input id="model" type="text" autocomplete="off" maxlength="200" placeholder="按服务商提供的模型名填写" spellcheck="false">
+  <label for="secret" class="field">API Key <span>仅保存在页面内存，刷新即清除</span></label>
+  <div class="keyfield"><input id="secret" type="password" autocomplete="new-password" placeholder="请输入你自己的密钥" spellcheck="false" autocapitalize="off"><button id="eye" class="iconBtn" aria-label="显示密钥"><i data-i="Eye"></i></button></div>
+  <p class="hint">只向所填的模型服务发送密钥与文章。请核对域名并使用限额密钥。浏览器直连要求服务商允许跨域调用。</p>
+  <div class="testLine"><button class="smallLink" id="testModel"><i data-i="Bolt"></i>测试连接</button><span class="hint">只发一条测试消息，可能产生少量费用。</span></div>
+ </div>
+ <div class="prefs">
+  <label class="tickline"><input type="checkbox" id="storeNotes">在此浏览器保存最近 20 篇文章和思考记录</label>
+  <p class="hint">关闭后停止自动保存。旧记录可以在「阅读记录」单独删除。</p>
+ </div>
+ <div class="formNotice" id="settingsNotice" role="status" hidden></div>
+ <div class="popupEnd"><button class="smallLink" id="clearKey">清除密钥</button><button class="btn ink" id="applySettings">保存设置</button></div>
+</dialog>
+<dialog id="historyDlg" class="popup" aria-labelledby="historyTitle">
+ <div class="popupTop"><h2 id="historyTitle">阅读记录</h2><button class="iconBtn" data-close aria-label="关闭阅读记录"><i data-i="X"></i></button></div>
+ <p class="hint">只保存在当前浏览器。删除记录会同时删除你对这篇文章的思考。</p>
+ <div id="recordRows"></div>
+ <div class="popupEnd"><button class="smallLink" id="demoAgain"><i data-i="BookOpenText"></i>打开内置示例</button><button class="smallLink muted" id="removeAll">清空记录</button></div>
+</dialog>
+<dialog id="sourceDlg" class="popup sourceDlg" aria-labelledby="srcTitle">
+ <div class="popupTop"><h2 id="srcTitle">文章原文</h2><button class="iconBtn" data-close aria-label="关闭原文"><i data-i="X"></i></button></div>
+ <p class="hint" id="sourceInfo"></p>
+ <h3 id="sourceHeading"></h3><div class="srctools"><input type="search" id="sourceSearch" placeholder="在原文中查找" aria-label="查找原文"><span id="matchCount"></span></div>
+ <div id="readBody" tabindex="0"></div>
+ <div class="popupEnd"><a class="smallLink" id="visit" href="#" target="_blank" rel="noopener noreferrer" hidden>打开来源 <i data-i="ExternalLink"></i></a><button class="btn secondary" data-close>回到地图</button></div>
+</dialog>
+<dialog id="exportDlg" class="popup" aria-labelledby="exportTitle">
+ <div class="popupTop"><h2 id="exportTitle">把这次阅读带走</h2><button class="iconBtn" data-close aria-label="关闭导出"><i data-i="X"></i></button></div>
+ <button data-out="png" class="optionBtn"><i data-i="FileImage"></i><span><b>保存地图图片</b><small>高清 PNG，仅含观点和依据，不含私人笔记</small></span><i data-i="Download"></i></button>
+ <button data-out="md" class="optionBtn"><i data-i="FileDown"></i><span><b>下载 Markdown 笔记</b><small>包含引用原句、段落号和你自己写下的判断</small></span><i data-i="Download"></i></button>
+ <button data-out="copy" class="optionBtn"><i data-i="Copy"></i><span><b>复制我的思考</b><small>只复制你填写的内容，不补写任何观点</small></span><i data-i="ArrowRight"></i></button>
+ <p class="hint">引用只代表文章的表述。分享前请确认原文的授权范围，并检查笔记中是否有私人信息。</p>
+ <p id="exportInfo" class="formNotice" role="status" hidden></p>
+</dialog>
+<dialog id="aboutDlg" class="popup" aria-labelledby="aboutTitle">
+ <div class="popupTop"><h2 id="aboutTitle">这张图怎么读？</h2><button class="iconBtn" data-close aria-label="关闭说明"><i data-i="X"></i></button></div>
+ <div id="aboutText"></div><div class="popupEnd"><button class="smallLink" data-action="settings">分析设置</button><button class="btn ink" data-close>知道了</button></div>
+</dialog>
+<div role="status" aria-live="polite" id="toast" hidden></div>
+<div id="dragHint" hidden><div><i data-i="FileUp"></i><b>松开文件，读入文章</b><span>在预览区确认后再生成地图</span></div></div>
+<noscript>观点地图需要浏览器启用 JavaScript。此页面不会自动上传文档。</noscript>
+</body></html>

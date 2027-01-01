@@ -1,0 +1,12 @@
+# Bundled code includes Markdown hard line breaks in template literals.
+docs/app.js linguist-generated=true -whitespace
+docs/ui.css linguist-generated=true
+docs/index.html linguist-generated=true
+# Distribute upstream files unmodified, including license text.
+docs/vendor/** linguist-vendored=true -whitespace
+*.bcmap binary
+*.webp binary
+*.jpg binary
+*.ttf binary
+*.pfb binary
+*.command text eol=lf

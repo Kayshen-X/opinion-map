@@ -1,0 +1,13 @@
+node_modules/
+.cache/
+.venv/
+__pycache__/
+.DS_Store
+*.log
+.env
+.env.*
+.local/
+.coverage
+private/
+models/
+dist/
