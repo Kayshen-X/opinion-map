@@ -1,6 +1,7 @@
 import {
   BookOpen,
   BookOpenText,
+  MessageCircle,
   Settings,
   Settings2,
   Plus,
@@ -50,6 +51,7 @@ import {
 const icons = {
   BookOpen,
   BookOpenText,
+  MessageCircle,
   Settings,
   Settings2,
   Plus,

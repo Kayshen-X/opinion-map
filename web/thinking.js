@@ -44,8 +44,10 @@ function cite(item, go, full = false) {
   const b = button('cite' + (full ? ' full' : ''), '', () => go(item));
   const lead = node('span', 'citeLabel');
   lead.append(
-    icon('Quote'),
-    document.createTextNode('第 ' + (item.p + 1) + ' 段 · ' + item.kind),
+    icon(item.comment ? 'MessageCircle' : 'Quote'),
+    document.createTextNode(
+      (item.comment ? '评论 ' + item.comment : '第 ' + (item.p + 1) + ' 段') + ' · ' + item.kind
+    ),
     icon('ArrowUpRight')
   );
   b.append(lead, node('span', 'quoteText', item.quote));
@@ -82,7 +84,13 @@ export class Thinking {
     const speaker = s.speaker && s.speaker !== '文中' && s.speaker !== '原文' ? s.speaker : '';
     const side = node('span', 'sideLabel', s.label);
     pane.append(top, side);
-    if (speaker) pane.append(node('div', 'speaker', speaker));
+    const evidence = p || s.basis || s.points[0];
+    const person = evidence.comment ? this.rec.doc.comments?.[evidence.comment - 1] : null;
+    if (person)
+      pane.append(
+        node('div', 'speaker', (person.isAuthor ? '作者回复 · ' : '评论 · ') + (person.by || '匿名读者'))
+      );
+    else if (speaker && !s.basis?.comment) pane.append(node('div', 'speaker', speaker));
     if (p) {
       pane.append(node('h2', 'detailTitle', p.text), cite(p, a.source, true));
       if (s.basis && s.basis.ref !== p.ref) {
@@ -91,7 +99,7 @@ export class Thinking {
           node('p', 'claimText', s.claim),
           button(
             'smallLink',
-            '查看第 ' + (s.basis.p + 1) + ' 段',
+            s.basis.comment ? '查看评论 ' + s.basis.comment : '查看第 ' + (s.basis.p + 1) + ' 段',
             () => a.source(s.basis),
             'BookOpen',
             'ArrowUpRight'
@@ -111,7 +119,7 @@ export class Thinking {
     pane.append(
       button(
         'btn blue fullBtn',
-        '在原文中查看',
+        (p || s.basis || s.points[0]).comment ? '在评论中查看' : '在原文中查看',
         () => a.source(p || s.basis || s.points[0]),
         'BookOpen',
         'ArrowUpRight'

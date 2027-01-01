@@ -10,7 +10,7 @@ import {
   sourceType,
   readLink,
 } from '../web/read.js';
-import { makeUnits, quickMap, validateMap, checkQuotes, parseJSON, analyze } from '../web/analysis.js';
+import { makeUnits, point, validateMap, checkQuotes, parseJSON, analyze } from '../web/analysis.js';
 import { markdown } from '../web/export.js';
 
 const raw = (name) =>
@@ -18,27 +18,34 @@ const raw = (name) =>
     .split('\n')
     .filter((x) => x && !x.startsWith('#'));
 const fixture = (name) => makeDocument(raw(name), { title: '议题讨论' });
-for (const [name, expected, num] of [
-  ['校刊辩论-大学课堂.md', 'debate', 3],
-  ['四天工作制.md', 'debate', 3],
-  ['只陈述一方.txt', 'single', 1],
-  ['社区通知.txt', 'info', 1],
-]) {
-  test('Quick mode preserves exact quotes for ' + name, () => {
-    const doc = fixture(name),
-      m = quickMap(doc);
-    assert.equal(m.mode, expected);
-    assert.equal(m.sides.length, num);
-    assert.ok(checkQuotes(doc, m));
-    if (name === '四天工作制.md')
-      assert.deepEqual(
-        m.sides.map((s) => s.speaker),
-        ['设计组', '客户支持组', '运营组']
-      );
+for (const name of ['校刊辩论-大学课堂.md', '四天工作制.md', '只陈述一方.txt', '社区通知.txt']) {
+  test('Evidence remains byte-for-byte addressable in ' + name, () => {
+    const d = fixture(name),
+      all = makeUnits(d.paragraphs);
+    const m = {
+      sides: [{ label: 'fixture', basis: point(all[0], '主张'), points: all.map((row) => point(row, row.s)) }],
+    };
+    assert.ok(checkQuotes(d, m));
     m.sides[0].points[0].quote += '假';
-    assert.equal(checkQuotes(doc, m), false);
+    assert.equal(checkQuotes(d, m), false);
   });
 }
+test('A missing model or the removed keyword engine cannot generate a map', async () => {
+  for (const engine of ['quick', 'unset', undefined, 'unknown']) {
+    await assert.rejects(
+      analyze(
+        fixture('只陈述一方.txt'),
+        { engine },
+        null,
+        () => {},
+        () => {
+          throw Error('should not call the runner');
+        }
+      ),
+      /连接 AI/
+    );
+  }
+});
 test('Public URL hygiene and recognized share link forms', () => {
   assert.equal(
     publicUrl('mp.weixin.qq.com/s/abcdefghijklmnop?scene=123&from=sharing#abc').href,
@@ -170,9 +177,6 @@ test('Conditional author conclusion cannot turn into two invented parties', asyn
     '先付费还是先看样本？\n第一句，样本有多长？\n第二句，谁负责验收？\n我的答案是，没见到样本之前，我不会先答应固定价格。拿到样本以后，先把投入记录下来。',
     { title: '这份报价合理吗？' }
   );
-  const q = quickMap(d);
-  assert.equal(q.mode, 'single');
-  assert.match(q.sides[0].label, /没见到样本之前/);
   const m = await analyze(
     d,
     { engine: 'api', model: 'test' },
@@ -192,11 +196,18 @@ test('Conditional author conclusion cannot turn into two invented parties', asyn
   assert.ok(checkQuotes(d, m));
   assert.equal(m.sides[0].speaker, '作者');
 });
-test('Quoting a conclusion does not silence other speakers in a real debate', () => {
-  const d = readText(
-    '读者支持延长开放，因为夜晚可以看书。\n馆员反对延长开放，人手不够。\n我的答案是，先试行几周再判断。'
+test('A personal conclusion alone cannot turn a broken model reply into a map', async () => {
+  const d = readText('我的答案是，没见到样本之前，我不会先答应固定价格。');
+  await assert.rejects(
+    analyze(
+      d,
+      { engine: 'api', model: 'fixture' },
+      null,
+      () => {},
+      async () => '{}'
+    ),
+    /原文定位/
   );
-  assert.equal(quickMap(d).mode, 'debate');
 });
 test('A refused, malformed or ungrounded model response is not treated as a map', async () => {
   assert.equal(parseJSON('<think>noise</think>\n{"one":"}"}').one, '}');
@@ -262,18 +273,21 @@ test('Long articles use bounded sections, preserve citations and do not include 
   assert.match(notes, /自己核实/);
 });
 
-test('Sponsorship, software capabilities and technical requirements do not imply a stance', () => {
-  for (const text of [
-    '作为本次活动的支持单位，出版社提供了阅读材料。周五，读书会在社区大厅举办。',
-    '该工具支持导入 Markdown 和 PDF 文档。点击文件，然后选择开始。',
-    '报名要求是持本人有效证件。每周一图书馆向所有本区居民开放预约。',
-    '与会代表介绍了产品支持团队。活动在下午两点结束。',
-  ]) {
-    const d = readText(text);
-    const m = quickMap(d);
-    assert.equal(m.mode, 'info', text);
-    assert.ok(checkQuotes(d, m));
-  }
-  const school = readText('学生代表支持延长课间休息。教师反对延长课间休息，担心影响备课。');
-  assert.equal(quickMap(school).mode, 'debate');
+test('An author conclusion does not silence other participants', async () => {
+  const d = readText(
+    '读者支持延长开放，因为夜晚可以看书。\n馆员反对延长开放，人手不够。\n我的答案是，先试行几周再判断。'
+  );
+  const sides = [
+    { label: '支持延长开放', basis: { ref: 1, quote: '支持延长开放' } },
+    { label: '反对延长开放', basis: { ref: 2, quote: '反对延长开放' } },
+  ];
+  const result = await analyze(
+    d,
+    { engine: 'api', model: 'fixture' },
+    null,
+    () => {},
+    async (c, sys) => (sys.includes('整数评分') ? '[2,2]' : JSON.stringify({ mode: 'debate', sides }))
+  );
+  assert.equal(result.mode, 'debate');
+  assert.equal(result.sides.length, 2);
 });

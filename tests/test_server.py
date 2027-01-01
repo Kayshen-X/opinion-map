@@ -57,6 +57,48 @@ class SafetyTests(unittest.TestCase):
         self.assertNotIn("bad()", "".join(rows))
         self.assertEqual(document(rows, title)["title"], "阅读日")
 
+    def test_visible_comments_not_mixed_with_wechat_body(self):
+        text = """
+        <h1 id="activity-name">开放时间</h1>
+        <div id="js_content"><p>图书馆拟在工作日延长开放，到晚上十点闭馆。</p></div>
+        <div id="js_comment_list"><li class="wx_comment_item"><span class="nickname">同学</span><p class="wx_comment_content">我反对扩展时段。</p></li></div>
+        """
+        comments = []
+        _, paragraphs, _ = html_body(text, "wechat", comments=comments)
+        self.assertNotIn("我反对", "".join(paragraphs))
+        self.assertEqual(len(comments), 1)
+        self.assertEqual(comments[0]["by"], "同学")
+        self.assertEqual(comments[0]["text"], "我反对扩展时段。")
+
+    def test_preloaded_public_comment_data(self):
+        text = """
+        <h1 id="activity-name">预载测试</h1>
+        <div id="js_content">学校今天介绍了新借阅规则，社区成员都可办理读者卡。</div>
+        <script>var preload_comment_list = '[{"nick_name":"读者","content":"是否需要押金？"}]';</script>
+        """
+        comments = []
+        _, paragraphs, _ = html_body(text, "wechat", comments=comments)
+        self.assertNotIn("押金", "".join(paragraphs))
+        self.assertEqual(comments[0]["text"], "是否需要押金？")
+        comments = []
+        html_body(
+            text.replace('[{"nick_name":"读者","content":"是否需要押金？"}]', ""),
+            "wechat",
+            comments=comments,
+        )
+        self.assertEqual(comments, [])
+
+    def test_public_structured_comments(self):
+        text = """
+        <title>校园生活</title>
+        <article>这是一篇讨论延长图书馆开放时间的文章。学生在下课后需要自习，工作人员也需要休息。学校将结合这两种因素来决定开放安排。最终时间以校方后续公告为准。请同学们多留意公告。</article>
+        <script type="application/ld+json">{"@type":"Article","comment":[{"@type":"Comment","author":{"name":"甲"},"text":"建议先试行。"}]}</script>
+        """
+        comments = []
+        _, paragraphs, _ = html_body(text, comments=comments)
+        self.assertEqual(comments[0]["by"], "甲")
+        self.assertNotIn("建议先试行", "".join(paragraphs))
+
     def test_guards(self):
         with TestClient(app, base_url="http://127.0.0.1:47831") as client:
             self.assertEqual(client.get("/api/health").json()["app"], "opinion-map")

@@ -200,12 +200,16 @@ function makeMap(model, demo, active = null, compact = false) {
       const ty = py + b.h / 2;
       const highlighted = picked && active?.j === j;
       wires += `<path d="M${midX + midW - 1} ${center} C ${midX + midW + 36} ${center} ${reasonX - 42} ${ty} ${reasonX + 1} ${ty}" stroke="${ink}" fill="none" stroke-width="${highlighted ? 4.2 : 3}" stroke-linecap="round"/>`;
-      let rect = `<rect class="outline" x="${reasonX}" y="${py}" width="${reasonW}" height="${b.h}" rx="14" fill="${highlighted ? palette[i % 5][2] : '#ffffff'}" stroke="${highlighted ? ink : '#7f8182'}" stroke-width="${highlighted ? 2.5 : 1.25}"/><circle cx="${reasonX + 24}" cy="${ty}" r="7.9" fill="${ink}"/>${label(b.l, reasonX + 46, ty, 'start', 620)}${openQuote(reasonX + reasonW - 34, ty - 4)}`;
+      const origin = b.p.comment ? '评论 ' + b.p.comment : '第 ' + (b.p.p + 1) + ' 段';
+      const indicator = b.p.comment
+        ? `<g transform="translate(${reasonX + reasonW - 37} ${ty - 10})" fill="none" stroke="${ink}" stroke-width="2.2" stroke-linejoin="round"><path d="M20 8a9 9 0 0 1-12 10L2 20l2-5A9 9 0 1 1 20 8Z"/><path d="M7 8h9M7 12h6"/></g>`
+        : openQuote(reasonX + reasonW - 34, ty - 4);
+      let rect = `<rect class="outline" x="${reasonX}" y="${py}" width="${reasonW}" height="${b.h}" rx="14" fill="${highlighted ? palette[i % 5][2] : '#ffffff'}" stroke="${highlighted ? ink : '#7f8182'}" stroke-width="${highlighted ? 2.5 : 1.25}"/><circle cx="${reasonX + 24}" cy="${ty}" r="7.9" fill="${ink}"/>${label(b.l, reasonX + 46, ty, 'start', 620)}${indicator}`;
       labels += button(
         rect,
-        b.p.text + ' · 第 ' + (b.p.p + 1) + ' 段',
+        b.p.text + ' · ' + origin,
         'point:' + i + ':' + j,
-        '查看原文，第 ' + (b.p.p + 1) + ' 段，' + b.p.text
+        '查看出处，' + origin + '，' + b.p.text
       );
       py += b.h + gap;
     }
@@ -238,7 +242,10 @@ function smallMap(tree, m, active) {
     section.append(choice);
     for (const [j, p] of s.points.entries()) {
       const line = element('button', 'mpoint' + (active?.i === i && active?.j === j ? ' on' : ''));
-      line.append(element('span', '', p.text), element('small', '', '§' + (p.p + 1)));
+      line.append(
+        element('span', '', p.text),
+        element('small', '', p.comment ? '评论 ' + p.comment : '§' + (p.p + 1))
+      );
       line.dataset.hit = 'point:' + i + ':' + j;
       section.append(line);
     }
@@ -393,7 +400,7 @@ export async function makePng(entry) {
  <g font-family="${esc(SERIF)}">${label(head, 60, 91 + (head.lines.length * head.step) / 2, 'start', 800)}</g>
  <g transform="translate(56,${top})">${map.content}</g>
  <path d="M60 ${h - 71}h${w - 120}" stroke="#d3cfc7" stroke-width="1"/>
- <text x="60" y="${h - 32}" font-size="18" fill="#565552">仅整理文中观点，判断留给你。</text><text text-anchor="end" x="${w - 60}" y="${h - 32}" font-size="16" fill="#565552">kayshen-x.github.io/opinion-map</text></g></svg>`;
+ <text x="60" y="${h - 32}" font-size="18" fill="#565552">${entry.doc.comments?.length ? '正文与 ' + entry.doc.comments.length + ' 条评论 · 对话气泡标示评论引用' : '仅整理文中观点，判断留给你。'}</text><text text-anchor="end" x="${w - 60}" y="${h - 32}" font-size="16" fill="#565552">kayshen-x.github.io/opinion-map</text></g></svg>`;
   const url = URL.createObjectURL(new Blob([svg], { type: 'image/svg+xml;charset=utf-8' }));
   try {
     const img = new Image();

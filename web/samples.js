@@ -1,13 +1,15 @@
 import example from '../examples/校刊辩论-大学课堂.md';
 import working from '../examples/四天工作制.md';
-import { makeUnits, point, checkQuotes } from './analysis.js';
+import { materialUnits, point, checkQuotes } from './analysis.js';
+import { mergeMaterials } from './material.js';
 import { readText } from './read.js';
 export function sample() {
   return readText(working, { mode: 'md', source: '示例文章' });
 }
 export function demo() {
-  const doc = readText(example, { mode: 'md', source: '示例文章' });
-  const rows = makeUnits(doc.paragraphs);
+  const text = readText(example, { mode: 'md', source: '示例文章' });
+  const doc = mergeMaterials(text, text.comments);
+  const rows = materialUnits(doc);
   const locate = (s) => rows.find((r) => r.s.includes(s));
   function side(label, speaker, anchor, pairs) {
     const r = locate(anchor);
@@ -26,13 +28,13 @@ export function demo() {
     engine: '示例文章',
     quick: false,
     audited: false,
-    notes: ['体验用的虚构校园讨论，地图由人工对照各段原文制作。'],
+    notes: ['虚构示例。地图由人工对照原文和两条读者评论制作。'],
     sides: [
       side('允许使用', '写作中心的同学', '同学支持在作业中', [
         ['工具可以马上指出', '更快得到写作反馈'],
         ['空白页', '让初学者更容易起步'],
       ]),
-      side('反对代写', '另一部分教师', '教师反对让 AI', [
+      side('反对代写', '任课教师', '我反对让 AI', [
         ['成绩反映', '成绩难以反映真实能力'],
         ['跳过了寻找论据', '学生跳过了思考过程'],
       ]),

@@ -309,7 +309,7 @@ def _fx(number, handle, want_article):
             "X 长文",
             url,
             name,
-            ["由 FxEmbed 读取公开帖子，仅分析文章文字，不读取评论区及媒体。"],
+            ["由 FxEmbed 读取公开长文，图片与视频未纳入。"],
         )
     body = tidy(s.get("text"))
     if (
@@ -319,7 +319,7 @@ def _fx(number, handle, want_article):
         or (body.endswith("…") and len(body) > 170)
     ):
         raise ReadError("X 仅返回了片段。请用分享帖链接或复制完整正文。", "preview")
-    return document(s["text"], "", "X 帖子", url, name, ["由 FxEmbed 读取公开帖子，仅分析该帖正文。"])
+    return document(s["text"], "", "X 帖子", url, name, ["由 FxEmbed 读取公开帖子。"])
 
 
 def _embed(number, handle):
@@ -392,5 +392,6 @@ def url_document(raw, fx=True):
     ) or p.path.lower().endswith((".md", ".txt", ".markdown")):
         return from_raw(text, "auto", source="网页文本", url=url)
     wx = p.hostname in WX
-    t, lines, w = html_body(text, "wechat" if wx else "html")
-    return document(lines, t, "微信公众号" if wx else p.hostname, url, w)
+    comments = []
+    t, lines, w = html_body(text, "wechat" if wx else "html", comments=comments)
+    return {**document(lines, t, "微信公众号" if wx else p.hostname, url, w), "comments": comments}

@@ -124,7 +124,7 @@ def work(loop, q, stop, system, user, limit):
     except ReadError as e:
         emit({"error": str(e)})
     except Exception:
-        emit({"error": "本地模型本次运行失败，请重试或改用原文速读。"})
+        emit({"error": "本地模型本次运行失败，请重试或换用其他 AI 模型。"})
     finally:
         active.release()
         emit(None)

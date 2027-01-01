@@ -23,7 +23,7 @@ if ! .venv/bin/python -B -c 'from server.inference import ready; raise SystemExi
   read -r 'reply?是否下载约 2.3 GB 的 Qwen3 4B 本机模型？ [y/N] '
   case "$reply" in
     y|Y|yes|YES) .venv/bin/python -B tools/model.py ;;
-    *) echo "跳过模型下载，可用原句速读或自行设置 API Key。" ;;
+    *) echo "跳过模型下载，请在网页中设置 API Key。" ;;
   esac
 fi
 exec .venv/bin/python -B start.py "$@"

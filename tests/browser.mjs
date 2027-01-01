@@ -50,6 +50,49 @@ const secret = 'not-a-real-credential-' + Math.random().toString(36).slice(2);
 const personal = '我亲自写下的测试理由。',
   change = '我需要先看真实的客流记录。';
 let simulate = 'ok';
+const prompts = [];
+const fakeX = {
+  status: {
+    id: '1234567',
+    text: content.split('\n')[0],
+    author: { name: '测试', id: '8', screen_name: 'sample' },
+    replies: 2,
+  },
+  replies: [
+    {
+      id: '2345678',
+      text: content.split('\n')[1],
+      author: { screen_name: 'private_handle', id: '9' },
+      replying_to: { status: '1234567' },
+    },
+    {
+      id: '2345679',
+      text: '排除这一条讨论',
+      author: { screen_name: 'second', id: '10' },
+      replying_to: { status: '1234567' },
+    },
+    {
+      id: '2345680',
+      text: '第三条回复内容',
+      author: { screen_name: 'sample', id: '8' },
+      replying_to: { status: '2345678' },
+    },
+    {
+      id: '2345680',
+      text: '重复记录',
+      author: { screen_name: 'sample', id: '8' },
+      replying_to: { status: '2345678' },
+    },
+    {
+      id: '2345681',
+      text: '不在本帖',
+      author: { screen_name: 'sample', id: '8' },
+      replying_to: { status: '42' },
+    },
+  ],
+  cursor: { bottom: '2' },
+};
+
 const paths = { chat: '/v1/chat/completions', messages: '/v1/messages', responses: '/v1/responses' };
 const payload = (kind, text) =>
   kind === 'messages'
@@ -69,6 +112,28 @@ await page.route('**/*', async (route) => {
     if (req.headers().authorization || req.headers()['x-api-key'] || req.postData()?.includes(secret))
       violations.push('unexpected key on origin');
     return route.continue();
+  }
+  if (u.hostname === 'api.fxtwitter.com' && u.pathname === '/2/conversation/1234567') {
+    if (req.headers().authorization || req.headers()['x-api-key'] || req.url().includes(secret))
+      violations.push('model key sent to reader');
+    return route.fulfill({
+      status: 200,
+      headers: { 'access-control-allow-origin': '*' },
+      json: u.search
+        ? {
+            ...fakeX,
+            cursor: {},
+            replies: [
+              {
+                id: '555',
+                text: '后续页的评论',
+                author: { screen_name: 'one' },
+                replying_to: { status: '1234567' },
+              },
+            ],
+          }
+        : fakeX,
+    });
   }
   if (['api.openai.com', 'api.anthropic.com', 'gateway.example.com'].includes(u.hostname)) {
     const kind = Object.keys(paths).find((k) => u.pathname.endsWith(paths[k]));
@@ -98,6 +163,7 @@ await page.route('**/*', async (route) => {
     const user = kind === 'responses' ? body.input : body.messages.at(-1).content;
     const stage = user === 'OK' ? 'test' : prompt?.includes('整数评分') ? 'verify' : 'analyze';
     requests.push([kind, stage]);
+    if (stage === 'analyze') prompts.push(user);
     if (simulate === 'badkey')
       return route.fulfill({ status: 401, headers, json: { error: { message: secret } } });
     if (simulate === 'malformed')
@@ -187,6 +253,61 @@ try {
   assert.match(await txt('#matchCount'), /^2/);
   await click('#sourceDlg [data-close]');
   console.log('OK demo, 6 precise citations, text search, zoom, map focus');
+  await openImport();
+  await el('#settingsDlg').waitFor();
+  assert.equal(await el('#importDlg').isVisible(), false);
+  assert.equal(await el('#engine option[value=quick]').count(), 0);
+  await click('#applySettings');
+  await el('#settingsNotice').filter({ hasText: 'API Key' }).waitFor();
+  assert.equal(requests.length, 0);
+  await page.keyboard.press('Escape');
+  await page.evaluate(() => {
+    const clipboardData = new DataTransfer();
+    clipboardData.setData('text/plain', 'https://x.com/sample/status/1234567');
+    document.body.dispatchEvent(
+      new ClipboardEvent('paste', { clipboardData, bubbles: true, cancelable: true })
+    );
+  });
+  await el('#settingsDlg').waitFor();
+  await el('#secret').fill(secret);
+  simulate = 'badkey';
+  await click('#applySettings');
+  await el('#settingsNotice').filter({ hasText: '401' }).waitFor();
+  assert.equal(await el('#importDlg').isVisible(), false);
+  assert.equal(prompts.length, 0);
+  simulate = 'ok';
+  await click('#applySettings');
+  await el('#importDlg').waitFor();
+  assert.equal(await el('#url').inputValue(), 'https://x.com/sample/status/1234567');
+  await click('#submitDoc');
+  await el('#previewInput').waitFor();
+  await click('#previewDiscussion');
+  assert.equal(await el('.reviewRow').count(), 3);
+  assert.match(await txt('#commentSummary'), /2 条，楼中楼 1 条/);
+  await click('#moreComments');
+  await el('.reviewRow').nth(3).waitFor();
+  assert.equal(await el('.reviewRow').count(), 4);
+  await el('#selectComments').uncheck();
+  await el('.reviewRow input').first().check();
+  await click('#submitDoc');
+  await waitForResult();
+  assert.match(prompts.at(-1), /【正文】/);
+  assert.match(prompts.at(-1), /【评论1·发言人1】/);
+  assert.ok(!prompts.at(-1).includes('private_handle') && !prompts.at(-1).includes('排除这一条讨论'));
+  await click('#discussionLink');
+  assert.equal(await el('.srcComment').count(), 1);
+  assert.equal(await el('.srcComment a').getAttribute('href'), 'https://x.com/private_handle/status/2345678');
+  await click('#sourceBodyTab');
+  assert.equal(await el('.srcComment').count(), 0);
+  await page.keyboard.press('Escape');
+  await click('#diagram [data-hit="point:1:0"]');
+  await click('#thought .cite');
+  assert.equal(await txt('.srcComment mark'), content.split('\n')[1]);
+  await page.keyboard.press('Escape');
+  await click('.detailTop button');
+  console.log(
+    'OK AI required before import, failed test stops paste, X reply tree and paging, selection privacy and quote jump'
+  );
   for (const [vendor, kind] of [
     ['openai', 'chat'],
     ['openai', 'responses'],
@@ -253,7 +374,7 @@ try {
   await page.reload({ waitUntil: 'domcontentloaded' });
   await el('#diagram svg').waitFor();
   await openSettings();
-  assert.equal(await el('#engine').inputValue(), 'quick');
+  assert.equal(await el('#engine').inputValue(), 'api');
   await el('#engine').selectOption('api');
   assert.equal(await el('#secret').inputValue(), '');
   await page.keyboard.press('Escape');
@@ -271,7 +392,9 @@ try {
   await el('#settingsNotice').filter({ hasText: '401' }).waitFor();
   assert.ok(!(await txt('#settingsNotice')).includes(secret));
   await el('#storeNotes').uncheck();
+  simulate = 'ok';
   await click('#applySettings');
+  await el('#settingsDlg').waitFor({ state: 'hidden' });
   simulate = 'malformed';
   await preview();
   await click('#submitDoc');
@@ -282,9 +405,7 @@ try {
   await click('#stop');
   await el('#previewInput').waitFor();
   await page.keyboard.press('Escape');
-  await openSettings();
-  await el('#engine').selectOption('quick');
-  await click('#applySettings');
+  simulate = 'ok';
   await openImport();
   await el('#url').fill('http://127.0.0.1/private');
   await click('#submitDoc');
@@ -325,12 +446,51 @@ try {
     await el('#previewInput:visible,#importError:visible').first().waitFor({ timeout: 30000 });
     if (await el('#importError').isVisible()) throw Error(filename + ' ' + (await txt('#importError')));
     assert.ok(((await txt('#readPreview')) + (await txt('#readHeading'))).includes(test), filename + ' text');
-    await click('#submitDoc');
-    await waitForResult();
-    assert.ok((await txt('#analysisBadge')).includes(mode), filename + ' mode');
-    console.log('OK import', filename, mode);
+    if (!filename.includes('验收') && !filename.endsWith('.html')) {
+      await page.keyboard.press('Escape');
+    } else {
+      await click('#submitDoc');
+      await waitForResult();
+      assert.ok((await txt('#analysisBadge')).includes(mode), filename + ' mode');
+    }
+    console.log('OK import', filename);
   }
+  await openImport();
+  await click('.tabs [data-tab=file]');
+  await el('#upload').setInputFiles({
+    name: 'wechat.html',
+    mimeType: 'text/html',
+    buffer: Buffer.from(
+      '<h1 id="activity-name">图书馆</h1><div id="js_content">' +
+        content.split('\n')[0] +
+        '</div><section id="js_comment_list"><li class="wx_comment_item"><span class="nickname">小李</span><div class="comment_content">' +
+        content.split('\n')[1] +
+        '</div></li></section>'
+    ),
+  });
+  await el('#previewInput').waitFor();
+  assert.ok(!(await txt('#readPreview')).includes('馆员'));
+  await click('#previewDiscussion');
+  assert.equal(await el('.reviewRow').count(), 1);
+  await click('#manageComments');
+  await el('#manualComments').fill('小周：建议试点。\n小周：建议试点。');
+  await click('#addComments');
+  assert.equal(await el('.reviewRow').count(), 2);
+  await click('#manageComments');
+  await el('#commentFile').setInputFiles({
+    name: 'test.json',
+    mimeType: 'application/json',
+    buffer: Buffer.from(JSON.stringify([{ author: 'Alice', text: '这是一条补充意见。' }])),
+  });
+  await el('.reviewRow').nth(2).waitFor();
+  assert.equal(await el('.reviewRow').count(), 3);
+  await click('#submitDoc');
+  await waitForResult();
+  await click('#discussionLink');
+  assert.match(await txt('#readBody'), /小李/);
+  await page.keyboard.press('Escape');
   assert.ok(!(await page.evaluate(() => window.attacked)));
+  console.log('OK WeChat archive and manual comment entry, duplicate removal, extra JSON comments');
   if (externalFiles) {
     await openImport();
     await click('.tabs [data-tab=file]');
@@ -366,6 +526,20 @@ try {
   await el('#importError').waitFor();
   await page.keyboard.press('Escape');
   assert.equal((await saved()).articles.length, 0);
+  await openSettings();
+  await click('#clearKey');
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('Control+o');
+  await el('#settingsDlg').waitFor();
+  assert.equal(await el('#importDlg').isVisible(), false);
+  await page.keyboard.press('Escape');
+  await page.evaluate(() => {
+    const dataTransfer = new DataTransfer();
+    dataTransfer.items.add(new File(['扩展阅读内容，尚未连接。'], 'test.md', { type: 'text/plain' }));
+    document.body.dispatchEvent(new DragEvent('drop', { dataTransfer, bubbles: true, cancelable: true }));
+  });
+  await el('#settingsDlg').waitFor();
+  assert.equal(await el('#importDlg').isVisible(), false);
   assert.deepEqual(violations, []);
   assert.deepEqual(errorEvents, []);
   console.log(

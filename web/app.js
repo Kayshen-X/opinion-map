@@ -2,7 +2,7 @@ import { initUI, $, all, node, button, icon, show } from './ui.js';
 import { CanvasMap, modeName } from './map.js';
 import { Thinking } from './thinking.js';
 import { demo } from './samples.js';
-import { initSettings, detectLocal, config } from './settings.js';
+import { initSettings, detectLocal, config, aiReady } from './settings.js';
 import { initImport } from './importer.js';
 import { Library } from './records.js';
 import { initSource } from './source.js';
@@ -38,10 +38,18 @@ const thought = new Thinking($('thought'), {
   save,
   remember: () => library.remember,
 });
+async function requireAI(resume) {
+  if (!aiReady()) await localReady;
+  if (aiReady()) {
+    resume();
+    return;
+  }
+  if (!$('settingsDlg').open) settings(resume);
+}
 const importer = initImport((next) => {
   install(next);
   save();
-});
+}, requireAI);
 const settings = initSettings(library, () => {
   importer.refresh();
   if (library.remember && rec) save();
@@ -74,17 +82,18 @@ function dismiss() {
   active = null;
   canvas.show(rec);
   thought.show(rec);
-  if (phone.matches) mobile('map');
+  mobile('map', phone.matches);
 }
 function updateBanner() {
   const settingsEntry = document.querySelector('.nav [data-action=settings]');
-  settingsEntry.classList.toggle('usesModel', config.engine !== 'quick');
+  settingsEntry.classList.toggle('usesModel', aiReady());
+  settingsEntry.querySelector('span').textContent = aiReady() ? '设置' : '连接 AI';
   const gateway =
     config.engine === 'api'
       ? '当前模型 ' + config.model
       : config.engine === 'local'
         ? '本机 Qwen3 4B'
-        : '原句速读';
+        : '导入前请连接 AI';
   settingsEntry.title = '设置模型和阅读偏好 · ' + gateway;
   if (rec)
     $('phoneThink').replaceChildren(
@@ -92,28 +101,39 @@ function updateBanner() {
       icon('ArrowRight')
     );
   const { doc: d, map: m, demo: isDemo } = rec;
-  $('origin').textContent = clip(d.source, 18);
+  const n = d.comments?.length || 0;
+  $('discussionLink').hidden = !n;
+  $('discussionLink').querySelector('span').textContent = n + ' 条评论';
+  $('origin').textContent = clip(d.source, n ? 11 : 18);
   $('articleTitle').textContent = m.title;
   $('articleTitle').title = m.title;
   $('articleTitle').classList.toggle('long', m.title.length > 25);
   $('analysisBadge').hidden = !!isDemo;
   $('analysisBadge').textContent =
-    (m.quick ? '原句速读' : m.verbatim ? '作者原句' : '模型分析') + ' · ' + modeName(m);
-  $('redo').hidden = !!isDemo && config.engine === 'quick';
+    (m.quick ? '旧版记录' : m.verbatim ? '作者原句' : '模型分析') + ' · ' + modeName(m);
+  $('redo').hidden = !!isDemo && !aiReady();
   $('articleHint').hidden = true;
-  if (!isDemo && (m.mode !== 'debate' || m.quick || !m.audited)) {
+  const citedComments = new Set(
+    m.sides
+      .flatMap((s) => [s.basis, ...s.points])
+      .map((p) => p?.comment)
+      .filter(Boolean)
+  );
+  if (!isDemo && (m.mode !== 'debate' || m.quick || !m.audited || n)) {
     const hints = [];
+    if (n)
+      hints.push(
+        '已纳入 ' + n + ' 条评论。' + (citedComments.size ? '气泡标出评论依据。' : '图中没有直接引用评论。')
+      );
     if (m.mode === 'info') hints.push('未识别到明确争论，先列出原文要点。');
     if (m.mode === 'single') hints.push('目前只找到一方的主张。');
-    if (m.quick) hints.push('按原句线索分组。');
+    if (m.quick) hints.push('这是过去保存的记录，尚未经过 AI 分析。');
     else if (m.verbatim) hints.push('已保留作者明示的结论与前提。');
     else if (!m.audited) hints.push('语义复核未完成，请对照原文。');
     $('articleHint').replaceChildren(document.createTextNode(hints.join('')));
-    if (m.quick && config.engine === 'quick')
-      $('articleHint').append(button('smallLink', '用自己的 API 深读', settings, 'Settings2'));
-    else if (m.quick)
+    if (m.quick)
       $('articleHint').append(
-        button('smallLink', '用当前模型深读', () => importer.again(rec.doc), 'RefreshCw')
+        button('smallLink', '用 AI 重新分析', () => importer.again(rec.doc), 'RefreshCw')
       );
     $('articleHint').hidden = false;
   }
@@ -204,9 +224,10 @@ function about() {
   const list = [
     ...new Set([
       m.quick
-        ? '原句速读在浏览器内按关键词分组，仅作阅读线索。'
+        ? '这是旧版保存的记录，未调用 AI。可以重新分析。'
         : '由 ' + m.engine + ' 整理。' + (m.audited ? '模型对照原句做了第二次核对。' : '请仔细核对概括。'),
-      '图中只整理导入的文章正文。点击任意分支看对应的主张，点击末端节点查阅依据。引文可定位不代表内容本身属实。',
+      (d.comments?.length ? '地图包含正文和你选中的评论。评论来自局部样本。' : '本次只分析了正文。') +
+        '点击分支看主张，点击末端节点看依据。引文能定位不代表内容本身属实。',
       ...m.notes,
       ...d.warnings,
     ]),
@@ -230,6 +251,7 @@ for (const b of all('[data-panel]'))
     mobile(b.dataset.panel);
   };
 $('home').onclick = $('demoAgain').onclick = home;
+$('discussionLink').onclick = () => source(null, true);
 $('phoneThink').onclick = () => {
   if (active) dismiss();
   mobile('think');

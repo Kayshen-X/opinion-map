@@ -10,6 +10,8 @@ from bs4 import BeautifulSoup
 from defusedxml import ElementTree
 from markdown_it import MarkdownIt
 
+from .comments import collect_public_comments
+
 MAX_DOC_CHARS = 80000
 MAX_FILE = 14 * 1024 * 1024
 MAX_PAGE = 12 * 1024 * 1024
@@ -214,8 +216,12 @@ def md_body(raw):
     return title, out
 
 
-def html_body(raw, kind="html"):
+def html_body(raw, kind="html", comments=None):
     s = BeautifulSoup(raw, "lxml")
+    if comments is not None:
+        comments.extend(collect_public_comments(s, kind == "wechat"))
+        if comments:
+            raw = str(s)
 
     def pick(sel):
         n = s.select_one(sel)

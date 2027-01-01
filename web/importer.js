@@ -1,11 +1,14 @@
 import { node, $, all, show, report, newId, toast } from './ui.js';
 import { readFile, readLink, readText, sourceType, publicUrl, MAX_CHARS } from './read.js';
 import { analyze, checkQuotes, clip } from './analysis.js';
-import { config, caps } from './settings.js';
+import { config, caps, aiReady } from './settings.js';
 import { protocols, endpoint } from './models.js';
 import { sample } from './samples.js';
-export function initImport(onRead) {
-  const dlg = $('importDlg');
+import { initReview } from './review.js';
+import { articleBody } from './material.js';
+export function initImport(onRead, requireAI) {
+  const dlg = $('importDlg'),
+    review = initReview();
   let tab = 'link',
     stage = 'entry',
     job = null,
@@ -28,22 +31,22 @@ export function initImport(onRead) {
     const first = caps.link ? '先用本机服务读取。' : '';
     const type =
       kind === 'x'
-        ? 'X 仅发送公开帖编号给 FxEmbed，必要时使用 X 嵌入接口。'
+        ? '向 FxEmbed 提交帖子编号，读取原帖和公开回复。必要时使用 X 嵌入接口。'
         : kind === 'wx'
-          ? '公众号公开链接可能发往 Defuddle。'
-          : '公众号、网页链接可能发往 Defuddle 或 Jina Reader，X 帖子编号可能发往 FxEmbed。';
+          ? '公众号链接可能发往 Defuddle。若未读到留言，可以在预览时补充。'
+          : '公众号、网页链接可能发往 Defuddle 或 Jina Reader，X 帖子编号可能发往 FxEmbed 读取公开会话。';
     $('readerNote').textContent =
       first +
       (via ? type + '请勿提交私人链接。' : '已停用第三方解析。仅直接访问原站或 X 嵌入接口，受限时可粘贴正文。');
   }
   function refresh() {
-    let engine = '原句速读',
-      where = '在浏览器内提取原句。想看更深入的分析，可以点「原句速读」切换到「自配 API Key」。';
+    let engine = '连接 AI',
+      where = '需先连接 AI 才能继续。文章和评论会保留在当前窗口。';
     if (config.engine === 'api') {
       engine = clip(config.model, 30);
       const host = new URL(endpoint(config.endpoint, config.protocol)).host;
       where =
-        '生成时将正文发往 ' +
+        '生成时将正文和选中的评论发往 ' +
         host +
         '，使用 ' +
         protocols[config.protocol].name +
@@ -60,6 +63,7 @@ export function initImport(onRead) {
     $('previewInput').hidden = stage !== 'preview';
     $('analysisProgress').hidden = $('stop').hidden = stage !== 'busy';
     $('changeEngine').hidden = $('submitDoc').hidden = $('whereData').hidden = stage === 'busy';
+    if (!aiReady()) $('submitDoc').querySelector('span').textContent = '先连接 AI';
     $('inputTitle').textContent = stage === 'preview' ? '确认文章' : stage === 'busy' ? '正在阅读' : '导入文章';
     updateReader();
     count();
@@ -69,6 +73,7 @@ export function initImport(onRead) {
     tab = t;
     stage = 'entry';
     doc = null;
+    review.clear();
     if (tab !== 'text') changedFrom = null;
     for (const el of all('.tabs button')) el.setAttribute('aria-pressed', String(tab === el.dataset.tab));
     for (const name of ['link', 'text', 'file']) $('tab-' + name).hidden = name !== t;
@@ -92,7 +97,9 @@ export function initImport(onRead) {
     stage = 'preview';
     error();
     refresh();
-    const { title, source, author, paragraphs, chars, warnings } = doc;
+    const { title, source, author, chars, warnings } = doc;
+    const paragraphs = articleBody(doc);
+    review.init(doc);
     $('readMeta').textContent = [source, chars.toLocaleString() + ' 字', paragraphs.length + ' 段'].join(' · ');
     $('readHeading').textContent = title;
     const area = $('readPreview');
@@ -105,6 +112,7 @@ export function initImport(onRead) {
     $('submitDoc').focus({ preventScroll: true });
   }
   function reset() {
+    review.clear();
     $('articleName').value = '';
     $('articleText').value = '';
     $('url').value = '';
@@ -130,6 +138,12 @@ export function initImport(onRead) {
   };
   async function go(f) {
     if (job) return;
+    if (!aiReady()) {
+      requireAI(() => {
+        if (dlg.open) refresh();
+      });
+      return;
+    }
     error();
     const making = stage === 'preview';
     if (!making) {
@@ -150,6 +164,16 @@ export function initImport(onRead) {
         return;
       }
     }
+    let packed;
+    if (making) {
+      try {
+        packed = review.pack(doc);
+        if (!packed) return;
+      } catch (e) {
+        error(e.message);
+        return;
+      }
+    }
     const current = new AbortController();
     job = current;
     stage = 'busy';
@@ -163,19 +187,17 @@ export function initImport(onRead) {
       },
     };
     $('phaseText').textContent = making
-      ? config.engine === 'quick'
-        ? '按原句整理线索。'
-        : config.engine === 'local'
-          ? '本机正在阅读。第一次加载模型会稍慢一些。'
-          : '阅读内容已发给所选模型，停止后已发出的请求仍可能计费。'
+      ? config.engine === 'local'
+        ? '本机正在阅读。第一次加载模型会稍慢一些。'
+        : '阅读内容已发给所选模型，停止后已发出的请求仍可能计费。'
       : '先提取正文，确认后才会开始分析。';
     progress(making ? '开始整理观点' : '正在读取文章', making ? 4 : null);
     try {
       if (making) {
-        const map = await analyze(doc, { ...config }, current.signal, opts.step);
+        const map = await analyze(packed, { ...config }, current.signal, opts.step);
         if (job !== current) return;
-        if (!checkQuotes(doc, map)) throw Error('引文没有通过原文核对，请更换文章或分析方式。');
-        const record = { id: newId(), time: Date.now(), doc, map, notes: { step: 0 }, demo: false };
+        if (!checkQuotes(packed, map)) throw Error('引文没有通过原文核对，请更换文章或分析方式。');
+        const record = { id: newId(), time: Date.now(), doc: packed, map, notes: { step: 0 }, demo: false };
         job = null;
         dlg.close();
         reset();
@@ -193,6 +215,7 @@ export function initImport(onRead) {
                   warnings: changedFrom ? ['已手动编辑。本次引文对应你确认的正文。'] : [],
                 });
         if (job !== current) return;
+        if (tab === 'text' && changedFrom) next.comments = [...changedFrom, ...next.comments];
         if (tab === 'text' && $('articleName').value.trim()) next.title = clip($('articleName').value, 140);
         job = null;
         preview(next);
@@ -207,6 +230,10 @@ export function initImport(onRead) {
   }
   function upload(f) {
     if (!f || job) return;
+    if (!aiReady()) {
+      requireAI(() => upload(f));
+      return;
+    }
     if (!dlg.open) open('file');
     else setTab('file', false);
     file = f;
@@ -238,8 +265,8 @@ export function initImport(onRead) {
   $('editBody').onclick = () => {
     if (!doc) return;
     $('articleName').value = doc.title;
-    $('articleText').value = doc.paragraphs.join('\n\n');
-    changedFrom = true;
+    $('articleText').value = articleBody(doc).join('\n\n');
+    changedFrom = review.selected();
     setTab('text');
   };
   for (const b of all('[data-sample]')) b.onclick = () => preview(sample());
@@ -256,14 +283,18 @@ export function initImport(onRead) {
     if (!data) return;
     if (/^(?:https?:\/\/|mp\.weixin\.qq\.com\/|(?:www\.)?(?:twitter|x)\.com\/)\S+$/i.test(data)) {
       e.preventDefault();
-      open('link');
-      $('url').value = data;
-      updateReader();
+      requireAI(() => {
+        open('link');
+        $('url').value = data;
+        updateReader();
+      });
     } else if (data.length >= 12) {
       e.preventDefault();
-      open('text');
-      $('articleText').value = data;
-      count();
+      requireAI(() => {
+        open('text');
+        $('articleText').value = data;
+        count();
+      });
     }
   });
   let drag = 0;
@@ -300,15 +331,30 @@ export function initImport(onRead) {
       else toast('一次只导入一篇文章。');
       return;
     }
+    if (dlg.open && stage === 'preview') {
+      if (!aiReady()) {
+        requireAI(() => {
+          if (dlg.open) {
+            $('previewDiscussion').click();
+            review.addFile(fs[0]);
+          }
+        });
+        return;
+      }
+      $('previewDiscussion').click();
+      review.addFile(fs[0]);
+      return;
+    }
     upload(fs[0]);
   });
   refresh();
   return {
-    open,
+    open: (t) => requireAI(() => open(t)),
     refresh,
-    again: (d) => {
-      open();
-      preview(d);
-    },
+    again: (d) =>
+      requireAI(() => {
+        open();
+        preview(d);
+      }),
   };
 }

@@ -7,11 +7,11 @@
   <meta name="referrer" content="no-referrer">
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'none';object-src 'none';frame-src 'none';form-action 'none';script-src 'self';style-src 'self' 'unsafe-inline';img-src 'self' data: blob:;font-src 'self';connect-src 'self' https: http://localhost:* http://127.0.0.1:*;worker-src 'self' blob:">
   <title>观点地图 — 把争论摊开，立场你来定</title>
-  <meta name="description" content="导入公众号、X、网页或一篇文档。读懂争议、立场与依据，点回原文，再自己想一遍。">
+  <meta name="description" content="连接 AI，导入公众号、X、网页或本地文档。对照原文和评论，读懂各方理由，再自己做判断。">
   <meta property="og:type" content="website">
   <meta property="og:locale" content="zh_CN">
   <meta property="og:title" content="观点地图">
-  <meta property="og:description" content="看看各方在争什么。至于你站哪一边，只有你能回答。">
+  <meta property="og:description" content="读懂原文和评论里各方的理由。至于你站哪一边，只有你能回答。">
   <meta property="og:image" content="https://kayshen-x.github.io/opinion-map/art/share.jpg">
   <meta property="og:url" content="https://kayshen-x.github.io/opinion-map/">
   <meta property="og:image:width" content="1200">
@@ -24,8 +24,8 @@
   <link rel="canonical" href="https://kayshen-x.github.io/opinion-map/">
   <link rel="icon" href="./art/icon.svg" type="image/svg+xml">
   <link rel="preload" as="image" href="./art/thinker.webp">
-  <link rel="stylesheet" href="./ui.css?v=bf817bc1d133">
-  <script type="module" src="./app.js?v=7a235a893c19"></script>
+  <link rel="stylesheet" href="./ui.css?v=08e0892d1c4c">
+  <script type="module" src="./app.js?v=c304f12ac038"></script>
 </head>
 <body>
 <div id="app">
@@ -33,7 +33,7 @@
   <button id="home" class="brand" title="回到内置示例"><img alt="" width="54" height="40" src="./art/icon.svg"><span>观点地图</span></button>
   <nav class="nav" aria-label="阅读工具">
    <button class="navitem" data-action="history" aria-label="阅读记录" title="阅读记录"><i data-i="BookOpen"></i><span>阅读记录</span></button>
-   <button class="navitem" data-action="settings" aria-label="设置" title="设置模型和阅读偏好"><i data-i="Settings"></i><span>设置</span></button>
+   <button class="navitem" data-action="settings" aria-label="设置" title="连接 AI 和设置阅读偏好"><i data-i="Settings"></i><span>连接 AI</span></button>
    <div class="navline"></div>
    <button class="btn ink importOpen" data-action="import"><i data-i="Plus"></i><span>导入文章</span></button>
   </nav>
@@ -47,6 +47,7 @@
    <div class="articleHead">
     <div class="trail">
      <div class="tracking"><span id="origin">示例文章</span><i class="mini-line"></i><button class="smallLink" data-action="source">查看原文<i data-i="ArrowUpRight"></i></button>
+      <button class="smallLink discussionLink" id="discussionLink" hidden><i data-i="MessageCircle"></i><span></span></button>
       <button id="analysisBadge" class="smallLink subtle" data-action="about" hidden></button>
      </div>
      <div class="mapActions">
@@ -69,7 +70,7 @@
      <span class="rule"></span>
      <button id="focus" title="只看地图"><i data-i="Maximize"></i><span>全屏</span></button>
     </div>
-    <span class="footHint"><i data-i="MousePointer2"></i> 点开理由，回到原文</span>
+    <span class="footHint"><i data-i="MousePointer2"></i> 点开理由，核对出处</span>
     <button id="phoneThink" class="btn blue">我来选边<i data-i="ArrowRight"></i></button>
    </div>
   </main>
@@ -112,8 +113,30 @@
   <section id="previewInput" hidden>
    <div class="spread subline"><button class="smallLink" id="backInput" type="button"><i data-i="ArrowLeft"></i>重新导入</button><span id="readMeta"></span></div>
    <h3 id="readHeading"></h3>
-   <div id="readPreview"></div><p class="hint" id="readInfo"></p>
-   <button class="smallLink" id="editBody" type="button"><i data-i="Pencil"></i>检查或修改正文</button>
+   <div class="sourceTabs" aria-label="预览内容">
+    <button type="button" id="previewBody" aria-pressed="true"><i data-i="BookOpen"></i>正文</button>
+    <button type="button" id="previewDiscussion" aria-pressed="false"><i data-i="MessageCircle"></i>评论区 <span id="replyCount"></span></button>
+    <button class="smallLink" id="editBody" type="button"><i data-i="Pencil"></i>修改正文</button>
+   </div>
+   <section id="previewBodyPane"><div id="readPreview"></div><p class="hint" id="readInfo"></p></section>
+   <section id="previewDiscussionPane" hidden>
+    <div class="spread reviewToolbar"><label class="tickline" id="selectAllRow"><input type="checkbox" id="selectComments">全选评论</label>
+     <button type="button" class="smallLink" id="moreComments" hidden>读取更多回复<i data-i="ArrowDown"></i></button>
+    </div>
+    <div id="replyRows" aria-label="待分析的评论"></div>
+    <div id="writeComments" hidden>
+     <label class="field" for="manualComments">补充评论 <span>每行一条，可以带昵称</span></label>
+     <textarea rows="3" id="manualComments" placeholder="昵称：评论内容&#10;也可以一行只写一条评论"></textarea>
+     <div class="spread addActions">
+      <input type="file" hidden id="commentFile" accept=".json,.txt,.md,.markdown,.html,.htm">
+      <button type="button" id="chooseComments" class="smallLink"><i data-i="FileUp"></i>导入评论文件</button>
+      <button type="button" class="smallLink" id="addComments"><i data-i="Plus"></i>加入列表</button>
+     </div>
+     <p class="hint">可粘贴评论，或拖入含留言的 HTML、JSON、TXT、Markdown。单次最多 100 条。</p>
+    </div>
+   </section>
+   <div class="discussionSummary"><p id="commentSummary" aria-live="polite"></p><button type="button" id="manageComments" class="smallLink"></button></div>
+   <p id="commentNotice" class="formNotice" role="status" hidden></p>
   </section>
   <section id="analysisProgress" aria-live="polite" hidden>
     <div class="loaderIllo"><img src="./art/thinker.webp" alt=""></div>
@@ -124,7 +147,7 @@
   <div class="formNotice" id="importError" role="alert" hidden></div>
   <div id="quickFix" hidden><button type="button" class="smallLink" data-tab="text">改用粘贴正文</button><button type="button" class="smallLink" data-tab="file">改用本地文件</button></div>
   <div class="popupEnd">
-   <button type="button" id="changeEngine" data-action="settings" class="smallLink"><i data-i="Settings2"></i><span>原句速读</span></button>
+   <button type="button" id="changeEngine" data-action="settings" class="smallLink"><i data-i="Settings2"></i><span>连接 AI</span></button>
    <button type="submit" id="submitDoc" class="btn blue"><span>读取文章</span><i data-i="ArrowRight"></i></button>
    <button type="button" class="btn secondary" id="stop" hidden>停止</button>
   </div>
@@ -133,8 +156,9 @@
 </dialog>
 <dialog id="settingsDlg" class="popup" aria-labelledby="setTitle">
  <div class="popupTop"><h2 id="setTitle">分析设置</h2><button class="iconBtn" data-close aria-label="关闭设置"><i data-i="X"></i></button></div>
+ <div id="settingsScroll">
  <label for="engine" class="field">分析方式</label>
- <select id="engine"><option value="quick">原句速读（无需密钥）</option><option value="local" hidden>本机模型（Qwen3 4B）</option><option value="api">自配 API Key</option></select>
+ <select id="engine"><option value="api">自配 API Key</option><option value="local" disabled>本机模型（需 Mac 版）</option></select>
  <p id="engineNote" class="hint"></p>
  <div id="modelDetail" hidden>
   <div class="fieldPair">
@@ -148,15 +172,16 @@
   <input id="model" type="text" autocomplete="off" maxlength="200" placeholder="按服务商提供的模型名填写" spellcheck="false">
   <label for="secret" class="field">API Key <span>仅保存在页面内存，刷新即清除</span></label>
   <div class="keyfield"><input id="secret" type="password" autocomplete="new-password" placeholder="请输入你自己的密钥" spellcheck="false" autocapitalize="off"><button id="eye" class="iconBtn" aria-label="显示密钥"><i data-i="Eye"></i></button></div>
-  <p class="hint">只向所填的模型服务发送密钥与文章。请核对域名并使用限额密钥。浏览器直连要求服务商允许跨域调用。</p>
-  <div class="testLine"><button class="smallLink" id="testModel"><i data-i="Bolt"></i>测试连接</button><span class="hint">只发一条测试消息，可能产生少量费用。</span></div>
+  <p class="hint">只向所填的模型服务发送密钥和确认后的正文、评论。请核对域名并使用限额密钥。浏览器直连要求服务商允许跨域调用。</p>
+
  </div>
  <div class="prefs">
   <label class="tickline"><input type="checkbox" id="storeNotes">在此浏览器保存最近 20 篇文章和思考记录</label>
   <p class="hint">关闭后停止自动保存。旧记录可以在「阅读记录」单独删除。</p>
  </div>
+ </div>
  <div class="formNotice" id="settingsNotice" role="status" hidden></div>
- <div class="popupEnd"><button class="smallLink" id="clearKey">清除密钥</button><button class="btn ink" id="applySettings">保存设置</button></div>
+ <div class="popupEnd"><div class="settingsTools"><button class="smallLink" id="testModel"><i data-i="Bolt"></i>测试连接</button><button class="smallLink" id="clearKey">清除密钥</button></div><button class="btn ink" id="applySettings">保存设置</button></div>
 </dialog>
 <dialog id="historyDlg" class="popup" aria-labelledby="historyTitle">
  <div class="popupTop"><h2 id="historyTitle">阅读记录</h2><button class="iconBtn" data-close aria-label="关闭阅读记录"><i data-i="X"></i></button></div>
@@ -167,16 +192,21 @@
 <dialog id="sourceDlg" class="popup sourceDlg" aria-labelledby="srcTitle">
  <div class="popupTop"><h2 id="srcTitle">文章原文</h2><button class="iconBtn" data-close aria-label="关闭原文"><i data-i="X"></i></button></div>
  <p class="hint" id="sourceInfo"></p>
- <h3 id="sourceHeading"></h3><div class="srctools"><input type="search" id="sourceSearch" placeholder="在原文中查找" aria-label="查找原文"><span id="matchCount"></span></div>
+ <h3 id="sourceHeading"></h3>
+ <div class="sourceTabs" id="sourceTabs" aria-label="证据来源" hidden>
+  <button type="button" id="sourceBodyTab" aria-pressed="true"><i data-i="BookOpen"></i>正文</button>
+  <button type="button" id="sourceCommentTab" aria-pressed="false"><i data-i="MessageCircle"></i>评论区 <span></span></button>
+ </div>
+ <div class="srctools"><input type="search" id="sourceSearch" placeholder="在原文中查找" aria-label="查找原文"><span id="matchCount"></span></div>
  <div id="readBody" tabindex="0"></div>
  <div class="popupEnd"><a class="smallLink" id="visit" href="#" target="_blank" rel="noopener noreferrer" hidden>打开来源 <i data-i="ExternalLink"></i></a><button class="btn secondary" data-close>回到地图</button></div>
 </dialog>
 <dialog id="exportDlg" class="popup" aria-labelledby="exportTitle">
  <div class="popupTop"><h2 id="exportTitle">把这次阅读带走</h2><button class="iconBtn" data-close aria-label="关闭导出"><i data-i="X"></i></button></div>
  <button data-out="png" class="optionBtn"><i data-i="FileImage"></i><span><b>保存地图图片</b><small>高清 PNG，仅含观点和依据，不含私人笔记</small></span><i data-i="Download"></i></button>
- <button data-out="md" class="optionBtn"><i data-i="FileDown"></i><span><b>下载 Markdown 笔记</b><small>包含引用原句、段落号和你自己写下的判断</small></span><i data-i="Download"></i></button>
- <button data-out="copy" class="optionBtn"><i data-i="Copy"></i><span><b>复制我的思考</b><small>只复制你填写的内容，不补写任何观点</small></span><i data-i="ArrowRight"></i></button>
- <p class="hint">引用只代表文章的表述。分享前请确认原文的授权范围，并检查笔记中是否有私人信息。</p>
+ <button data-out="md" class="optionBtn"><i data-i="FileDown"></i><span><b>下载 Markdown 笔记</b><small>包含正文与评论引文、出处和你自己写下的判断</small></span><i data-i="Download"></i></button>
+ <button data-out="copy" class="optionBtn"><i data-i="Copy"></i><span><b>复制我的思考</b><small>只复制你的选择和自己写下的内容</small></span><i data-i="ArrowRight"></i></button>
+ <p class="hint">引用来自导入的正文和选中的评论。分享前请确认原文的授权范围，并检查笔记中是否有私人信息。</p>
  <p id="exportInfo" class="formNotice" role="status" hidden></p>
 </dialog>
 <dialog id="aboutDlg" class="popup" aria-labelledby="aboutTitle">

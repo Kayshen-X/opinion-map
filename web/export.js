@@ -1,3 +1,4 @@
+import { materialLabel, replyLink, commentAt } from './material.js';
 import { makePng, modeName } from './map.js';
 import { questions, selected } from './thinking.js';
 import { $, all, show, report } from './ui.js';
@@ -20,6 +21,12 @@ export function markdown(rec) {
     [modeName(m), md(m.engine), md(d.source), md(d.author)].filter(Boolean).join(' · '),
   ];
   if (d.url) out.push('', '[打开来源](<' + encodeURI(d.url).replace(/%25([A-Fa-f0-9]{2})/g, '%$1') + '>)');
+  const cite = (p) => {
+    const link = replyLink(commentAt(d, p.p));
+    return md(materialLabel(d, p.p, true)) + (link ? ' [原回复](<' + link + '>)' : '') + '　' + md(p.quote);
+  };
+  if (d.comments?.length)
+    out.push('', '正文与 ' + d.comments.length + ' 条所选评论。下方只列出地图引用的内容。');
   if (d.warnings.length || m.notes?.length)
     out.push('', '> ' + [...d.warnings, ...(m.notes || [])].map(md).join(' '));
   for (const [i, s] of m.sides.entries()) {
@@ -31,9 +38,8 @@ export function markdown(rec) {
         .filter(Boolean)
         .join(' · ')
     );
-    if (s.basis) out.push('', '> 第 ' + (s.basis.p + 1) + ' 段　' + md(s.basis.quote));
-    for (const p of s.points)
-      out.push('', '- ' + md(p.kind) + ' · ' + md(p.text), '', '  > 第 ' + (p.p + 1) + ' 段　' + md(p.quote));
+    if (s.basis) out.push('', '> ' + cite(s.basis));
+    for (const p of s.points) out.push('', '- ' + md(p.kind) + ' · ' + md(p.text), '', '  > ' + cite(p));
   }
   const q = questions(rec),
     values = own(rec);

@@ -48,7 +48,7 @@ class LocalModel:
             self.model, self.tok = load(str(MODEL_DIR), tokenizer_config={"trust_remote_code": False})
         except Exception as err:
             raise ReadError(
-                "无法启动本机推理，请检查模型文件与芯片支持，或使用原句速读。", "model"
+                "无法启动本机推理，请检查模型文件与芯片支持，或配置其他 AI 接口。", "model"
             ) from err
 
     def generate(self, system, user, limit, stop, on_progress):

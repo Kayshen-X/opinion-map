@@ -1,3 +1,5 @@
+import { bodyCount, commentAt, materialLabel, replyLink } from './material.js';
+import { commentByline } from './review.js';
 import { node, $, show, button } from './ui.js';
 import { publicUrl } from './read.js';
 export function initSource(current) {
@@ -7,6 +9,7 @@ export function initSource(current) {
   let found = [],
     index = 0,
     spot = null,
+    inComments = false,
     scheduled;
   function jump(n) {
     if (!found.length) return;
@@ -29,12 +32,39 @@ export function initSource(current) {
       term = search.value.trim(),
       word = term.toLowerCase();
     const f = document.createDocumentFragment();
+    const selected = commentAt(d, spot?.p);
+    const link = (inComments ? replyLink(selected) : '') || d.url;
+    $('visit').hidden = true;
+    if (link)
+      try {
+        $('visit').href = publicUrl(link).href;
+        $('visit').firstChild.nodeValue = inComments && replyLink(selected) ? '打开原回复 ' : '打开来源 ';
+        $('visit').hidden = false;
+      } catch {}
+    $('sourceBodyTab').setAttribute('aria-pressed', String(!inComments));
+    $('sourceCommentTab').setAttribute('aria-pressed', String(inComments));
+    search.placeholder = inComments ? '在评论中查找' : '在原文中查找';
+    $('srcTitle').textContent = inComments ? '评论区' : '文章原文';
     found = [];
     index = 0;
     for (const [p, str] of d.paragraphs.entries()) {
-      const row = node('p', 'srcParagraph');
-      row.append(node('span', 'paragraphN', String(p + 1)));
+      const comment = commentAt(d, p);
+      if (!!comment !== inComments) continue;
+      const row = node('p', 'srcParagraph' + (comment ? ' srcComment' : ''));
+      row.append(node('span', 'paragraphN', String(comment ? p - bodyCount(d) + 1 : p + 1)));
       const t = node('span', 'srcText');
+      if (comment) {
+        const heading = node('span', 'commentHead');
+        heading.append(node('b', 'reviewAuthor', commentByline(comment, d.comments)));
+        if (replyLink(comment)) {
+          const a = node('a', 'smallLink', '原回复 ↗');
+          a.target = '_blank';
+          a.rel = 'noopener noreferrer';
+          a.href = replyLink(comment);
+          heading.append(a);
+        }
+        t.append(heading);
+      }
       let start = 0;
       function mark(i, len) {
         t.append(document.createTextNode(str.slice(start, i)));
@@ -57,7 +87,13 @@ export function initSource(current) {
     }
     body.replaceChildren(f);
     body.scrollTop = 0;
-    match.textContent = word ? (found.length ? '' : '未找到') : spot ? '第 ' + (spot.p + 1) + ' 段' : '';
+    match.textContent = word
+      ? found.length
+        ? ''
+        : '未找到'
+      : spot && !!commentAt(d, spot.p) === inComments
+        ? materialLabel(d, spot.p)
+        : '';
     prev.hidden = next.hidden = !(word && found.length > 1);
     if (!word && spot && found.length)
       requestAnimationFrame(() => found[0]?.scrollIntoView({ block: 'center' }));
@@ -81,26 +117,31 @@ export function initSource(current) {
     search.value = '';
     $('visit').removeAttribute('href');
   });
-  return (pt = null) => {
+  function switchTab(value) {
+    clearTimeout(scheduled);
+    search.value = '';
+    inComments = value;
+    draw();
+  }
+  $('sourceBodyTab').onclick = () => switchTab(false);
+  $('sourceCommentTab').onclick = () => switchTab(true);
+  return (pt = null, comments = false) => {
     const d = current().doc;
     spot = pt;
+    inComments = !!d.comments?.length && (comments || !!commentAt(d, pt?.p));
+    $('sourceTabs').hidden = !d.comments?.length;
+    $('sourceCommentTab').querySelector('span').textContent = String(d.comments?.length || 0);
     search.value = '';
     $('sourceHeading').textContent = d.title;
     $('sourceInfo').textContent = [
       d.source,
       d.author,
       d.chars.toLocaleString() + ' 字',
-      d.paragraphs.length + ' 段',
+      bodyCount(d) + ' 段',
+      d.comments?.length ? d.comments.length + ' 条评论' : '',
     ]
       .filter(Boolean)
       .join(' · ');
-    $('visit').hidden = true;
-    if (d.url) {
-      try {
-        $('visit').href = publicUrl(d.url).href;
-        $('visit').hidden = false;
-      } catch {}
-    }
     show('sourceDlg');
     draw();
   };

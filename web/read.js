@@ -1,7 +1,8 @@
 import { marked } from 'marked';
 import { Readability } from '@mozilla/readability';
 import { unzipSync, strFromU8 } from 'fflate';
-import { clean, clip } from './analysis.js';
+import { clean, clip } from './material.js';
+import { normalizeComments, splitComments, xConversation, commentsFromFragment } from './comments.js';
 import { subSignal, aborted } from './models.js';
 export const MAX_CHARS = 80000;
 export const MAX_BYTES = 14 * 1024 * 1024;
@@ -44,7 +45,8 @@ export function makeDocument(segments, meta = {}) {
   const chars = paragraphs.reduce((v, p) => v + p.length, 0);
   if (chars > MAX_CHARS || paragraphs.length > 4200)
     throw docError('正文约 ' + chars.toLocaleString() + ' 字，请分成不超过 8 万字、4200 段的章节。', 'large');
-  if (paragraphs.join('').replace(/[^\p{L}\p{N}]/gu, '').length < 12)
+  const size = paragraphs.join('').replace(/[^\p{L}\p{N}]/gu, '').length;
+  if (size < 12 && !(size >= 2 && meta.source === 'X 帖子'))
     throw docError('读到的文字太少，至少需要 12 个字。请把主张和理由一起贴进来。', 'short');
   if (!title) title = clip(paragraphs[0].split(/(?<=[。！？?!])\s*/u)[0], 42);
   if (meta.url && BLOCKED.test((title + '\n' + paragraphs[0]).slice(0, 190)))
@@ -56,6 +58,7 @@ export function makeDocument(segments, meta = {}) {
     author: clip(meta.author || '', 76),
     url: meta.url || '',
     chars,
+    comments: normalizeComments(meta.comments || [], '网页评论'),
     warnings: (meta.warnings || []).slice(0, 4).map((i) => clip(i, 200)),
   };
 }
@@ -135,6 +138,7 @@ function parseInert(html) {
     f.querySelector('#js_name,[rel=author],#js_author_name')?.textContent ||
       f.querySelector('meta[name=author]')?.getAttribute('content')
   );
+  const comments = commentsFromFragment(f);
   for (const el of f.querySelectorAll(
     'script,style,noscript,iframe,frame,object,embed,template,svg,canvas,button,video,audio,picture,source,img,meta,base,link,form,nav,aside,footer,title,[aria-hidden=true],[hidden],#comments,.comments,.RichContent-actions'
   )) {
@@ -153,7 +157,7 @@ function parseInert(html) {
   }
   doc.body.appendChild(f);
   doc.title = title;
-  return { doc, title, author };
+  return { doc, title, author, comments };
 }
 export function plainBlocks(el) {
   const block =
@@ -176,7 +180,7 @@ export function plainBlocks(el) {
   return all.split('\n').map(clean).filter(Boolean);
 }
 function htmlArticle(input, name = '') {
-  const { doc, title, author } = parseInert(input);
+  const { doc, title, author, comments } = parseInert(input);
   const wx = doc.querySelector('#js_content'),
     post =
       doc.querySelector('[data-testid=twitterArticleRichTextView]') ||
@@ -186,10 +190,17 @@ function htmlArticle(input, name = '') {
       title: clean(doc.querySelector('#activity-name')?.textContent) || title || name,
       author,
       source: '微信存档',
+      comments,
       dropTitle: true,
     });
   if (post)
-    return makeDocument(plainBlocks(post), { title: title || name, author, source: 'X 存档', dropTitle: true });
+    return makeDocument(plainBlocks(post), {
+      title: title || name,
+      author,
+      source: 'X 存档',
+      comments,
+      dropTitle: true,
+    });
   let section = doc.querySelector(
     'article,[itemprop=articleBody],.article-content,.post-content,.entry-content,#content_views'
   );
@@ -213,6 +224,7 @@ function htmlArticle(input, name = '') {
     title: t,
     author: a,
     source: 'HTML',
+    comments,
     dropTitle: true,
   });
 }
@@ -236,13 +248,15 @@ export function readText(
   if (!raw.trim()) throw docError('请先粘贴文章正文。');
   if (raw.length > 1300000) throw docError('文件文字过长，请按章节导入。', 'large');
   if (mode === 'html') return htmlArticle(raw, title);
+  const parts = splitComments(raw);
+  raw = parts.body;
   const markdown =
     mode === 'md' ||
     (mode === 'auto' &&
       /(?:^|\n)(?:#{1,6}\s|> |[-*+] |\x60\x60\x60)|\[.+?\]\(https?:\/\/|\*\*.+?\*\*/m.test(raw));
   if (markdown) {
     const data = yamlParts(raw);
-    const { doc } = parseInert(
+    const { doc, comments } = parseInert(
       marked.parse(data.body.replace(/^\uFEFF/, ''), { async: false, gfm: true, breaks: true })
     );
     doc.querySelectorAll('pre').forEach((el) => el.remove());
@@ -251,13 +265,14 @@ export function readText(
     return makeDocument(plainBlocks(doc.body), {
       title: data.title || heading || title,
       author: author || data.author,
+      comments: [...parts.comments, ...comments],
       source,
       url,
       warnings,
       dropTitle: true,
     });
   }
-  return makeDocument(raw, { title, author, source, url, warnings });
+  return makeDocument(raw, { title, author, source, url, warnings, comments: parts.comments });
 }
 async function readPdf(input, file, update) {
   const PDF = await import('./vendor/pdf.mjs');
@@ -468,7 +483,7 @@ export function readXStatus(data, u) {
       source: 'X 长文',
       url: u.href,
       author,
-      warnings: ['通过 FxEmbed 读取公开长文，只分析正文，不含评论区与媒体。'],
+      warnings: ['通过 FxEmbed 读取公开长文，不含图片和视频。'],
     });
   }
   if (
@@ -484,8 +499,19 @@ export function readXStatus(data, u) {
     source: 'X 帖子',
     url: u.href,
     author,
-    warnings: ['通过 FxEmbed 读取公开帖子，分析范围仅限帖文本身。'],
+    warnings: ['通过 FxEmbed 读取公开帖子，不含图片和视频。'],
   });
+}
+export async function fetchXDiscussion(value, signal, cursor = '', previous = []) {
+  const u = publicUrl(value);
+  if (!hostX.has(u.hostname)) throw docError('需要 X 文章地址。');
+  const { id } = statusParts(u);
+  const path =
+    'https://api.fxtwitter.com/2/conversation/' + id + (cursor ? '?cursor=' + encodeURIComponent(cursor) : '');
+  const data = await getJSON(path, signal, 15500);
+  const discussion = xConversation(data, id, previous);
+  if (!discussion) throw docError('没有取得匹配此帖的评论。');
+  return { discussion, data };
 }
 async function getX(u, signal, publicReader) {
   const { id, handle, article } = statusParts(u);
@@ -577,7 +603,7 @@ export function readerText(raw, u, service) {
     author: p.author,
     source: wx ? '微信公众号' : u.hostname,
     url: u.href,
-    warnings: ['通过 ' + service + ' 获取公开文字，图片和评论不参与分析。'],
+    warnings: ['通过 ' + service + ' 获取公开文字，动态加载的内容可能缺失。'],
   });
   if (title) d.title = clip(title, 140);
   if (wx)
@@ -592,6 +618,18 @@ export function readerText(raw, u, service) {
 export async function readLink(value, opts) {
   const u = publicUrl(value),
     { signal, local, reader = true, step = () => {} } = opts;
+  // This endpoint includes the actual public reply tree. A status-only response has a count, not the replies.
+  let thread = null;
+  if (reader && hostX.has(u.hostname)) {
+    step('读取 X 正文和公开回复');
+    try {
+      const { discussion, data } = await fetchXDiscussion(u.href, signal);
+      thread = discussion;
+      return { ...readXStatus(data, u), ...discussion };
+    } catch (e) {
+      if (signal?.aborted) throw aborted();
+    }
+  }
   if (local) {
     const ctrl = subSignal(signal, 46000);
     try {
@@ -605,7 +643,8 @@ export async function readLink(value, opts) {
         signal: ctrl.signal,
       });
       const data = await resp.json();
-      if (resp.ok && data.paragraphs) return makeDocument(data.paragraphs, { ...data, url: u.href });
+      if (resp.ok && data.paragraphs)
+        return { ...makeDocument(data.paragraphs, { ...data, url: u.href }), ...thread };
       if (!reader || ['url', 'large', 'unsupported'].includes(data.kind))
         throw docError(data.error || '无法读取正文。', data.kind);
     } catch (e) {
@@ -615,7 +654,7 @@ export async function readLink(value, opts) {
       ctrl.release();
     }
   }
-  if (hostX.has(u.hostname)) return getX(u, signal, reader);
+  if (hostX.has(u.hostname)) return { ...(await getX(u, signal, reader)), ...thread };
   const wx = hostWechat.has(u.hostname);
   if (!wx && u.protocol === 'https:') {
     try {
