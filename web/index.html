@@ -62,6 +62,16 @@
     <div id="diagram" tabindex="0" aria-label="可拖动观点地图，按加减号缩放，按数字零适应窗口"></div>
     <div id="smallTree"></div>
    </div>
+   <section id="replyStrip" aria-label="评论原话" hidden>
+    <button id="openExcerpt" title="在评论区查看原话">
+     <span class="excerptLabel"><i data-i="MessageCircle"></i>评论原话</span>
+     <span id="excerptText"></span>
+     <i data-i="ArrowUpRight"></i>
+    </button>
+    <div class="excerptNav"><button id="prevExcerpt" class="iconBtn" aria-label="上一条评论"><i data-i="ArrowLeft"></i></button>
+    <span id="excerptNumber" aria-live="polite"></span>
+    <button id="nextExcerpt" class="iconBtn" aria-label="下一条评论"><i data-i="ArrowRight"></i></button></div>
+   </section>
    <div class="mapFooter">
     <div class="zoom" aria-label="视图控制">
      <button id="smaller" title="缩小" aria-label="缩小"><i data-i="Minus"></i></button>

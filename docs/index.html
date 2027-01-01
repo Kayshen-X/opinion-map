@@ -24,8 +24,8 @@
   <link rel="canonical" href="https://kayshen-x.github.io/opinion-map/">
   <link rel="icon" href="./art/icon.svg" type="image/svg+xml">
   <link rel="preload" as="image" href="./art/thinker.webp">
-  <link rel="stylesheet" href="./ui.css?v=08e0892d1c4c">
-  <script type="module" src="./app.js?v=c304f12ac038"></script>
+  <link rel="stylesheet" href="./ui.css?v=3e9f45758c21">
+  <script type="module" src="./app.js?v=825048f74cc7"></script>
 </head>
 <body>
 <div id="app">
@@ -62,6 +62,16 @@
     <div id="diagram" tabindex="0" aria-label="可拖动观点地图，按加减号缩放，按数字零适应窗口"></div>
     <div id="smallTree"></div>
    </div>
+   <section id="replyStrip" aria-label="评论原话" hidden>
+    <button id="openExcerpt" title="在评论区查看原话">
+     <span class="excerptLabel"><i data-i="MessageCircle"></i>评论原话</span>
+     <span id="excerptText"></span>
+     <i data-i="ArrowUpRight"></i>
+    </button>
+    <div class="excerptNav"><button id="prevExcerpt" class="iconBtn" aria-label="上一条评论"><i data-i="ArrowLeft"></i></button>
+    <span id="excerptNumber" aria-live="polite"></span>
+    <button id="nextExcerpt" class="iconBtn" aria-label="下一条评论"><i data-i="ArrowRight"></i></button></div>
+   </section>
    <div class="mapFooter">
     <div class="zoom" aria-label="视图控制">
      <button id="smaller" title="缩小" aria-label="缩小"><i data-i="Minus"></i></button>

@@ -491,6 +491,29 @@ try {
   await page.keyboard.press('Escape');
   assert.ok(!(await page.evaluate(() => window.attacked)));
   console.log('OK WeChat archive and manual comment entry, duplicate removal, extra JSON comments');
+  await preview(
+    '正文之外还有哪些想法？',
+    content + '\n## 评论区\n小周：这周先去参观一下。\n小张：想看看下周的日程。'
+  );
+  await click('#submitDoc');
+  await waitForResult();
+  assert.ok(await el('#replyStrip').isVisible());
+  const requestCount = requests.length;
+  await click('#nextExcerpt');
+  assert.match(await txt('#excerptText'), /下周的日程/);
+  await click('#openExcerpt');
+  assert.equal(await txt('#readBody mark'), '想看看下周的日程。');
+  await page.keyboard.press('Escape');
+  await page.setViewportSize({ width: 390, height: 844 });
+  await click('#prevExcerpt');
+  await click('#openExcerpt');
+  assert.equal(await txt('#readBody mark'), '这周先去参观一下。');
+  assert.equal(requests.length, requestCount);
+  await page.keyboard.press('Escape');
+  await page.setViewportSize({ width: 1366, height: 768 });
+  console.log(
+    'OK uncited comments visible, navigation and original quotes on desktop and phone without more model calls'
+  );
   if (externalFiles) {
     await openImport();
     await click('.tabs [data-tab=file]');

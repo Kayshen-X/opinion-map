@@ -7,7 +7,7 @@ import { initImport } from './importer.js';
 import { Library } from './records.js';
 import { initSource } from './source.js';
 import { initExport } from './export.js';
-import { clip } from './analysis.js';
+import { clip, bodyCount } from './material.js';
 
 initUI();
 const library = new Library(),
@@ -84,6 +84,23 @@ function dismiss() {
   thought.show(rec);
   mobile('map', phone.matches);
 }
+// Keep comments visible even when none of them makes a separate argument.
+let excerptIndex = 0;
+function showExcerpt(offset = 0) {
+  const items = rec.doc.comments;
+  if (!items?.length) return;
+  excerptIndex = (excerptIndex + offset + items.length) % items.length;
+  const item = items[excerptIndex];
+  $('excerptText').textContent = (item.isAuthor ? '作者回复　' : item.by ? item.by + '　' : '') + item.text;
+  $('excerptNumber').textContent = excerptIndex + 1 + ' / ' + items.length;
+  $('prevExcerpt').hidden = $('nextExcerpt').hidden = items.length === 1;
+}
+$('openExcerpt').onclick = () => {
+  const d = rec.doc;
+  source({ p: bodyCount(d) + excerptIndex, start: 0, quote: d.comments[excerptIndex].text });
+};
+$('prevExcerpt').onclick = () => showExcerpt(-1);
+$('nextExcerpt').onclick = () => showExcerpt(1);
 function updateBanner() {
   const settingsEntry = document.querySelector('.nav [data-action=settings]');
   settingsEntry.classList.toggle('usesModel', aiReady());
@@ -119,11 +136,13 @@ function updateBanner() {
       .map((p) => p?.comment)
       .filter(Boolean)
   );
+  $('replyStrip').hidden = !n || !!citedComments.size;
+  if (!$('replyStrip').hidden) showExcerpt();
   if (!isDemo && (m.mode !== 'debate' || m.quick || !m.audited || n)) {
     const hints = [];
     if (n)
       hints.push(
-        '已纳入 ' + n + ' 条评论。' + (citedComments.size ? '气泡标出评论依据。' : '图中没有直接引用评论。')
+        '已纳入 ' + n + ' 条评论。' + (citedComments.size ? '气泡标出评论依据。' : '下方可翻看评论原话。')
       );
     if (m.mode === 'info') hints.push('未识别到明确争论，先列出原文要点。');
     if (m.mode === 'single') hints.push('目前只找到一方的主张。');
@@ -140,6 +159,7 @@ function updateBanner() {
 }
 function install(next) {
   rec = next;
+  excerptIndex = 0;
   active = null;
   if (ws.classList.contains('fullMap')) focus(false);
   updateBanner();
