@@ -131,6 +131,12 @@ function fragment(a) {
 export function extractReply(payload, protocol) {
   if (!payload || payload.error || payload.type === 'error' || payload.status === 'failed')
     throw Error('模型服务返回错误。检查协议、模型 ID 和账户权限。');
+  if (
+    payload.status === 'incomplete' ||
+    payload.stop_reason === 'max_tokens' ||
+    payload.choices?.[0]?.finish_reason === 'length'
+  )
+    throw Error('模型输出被截断。请缩短正文，或改用输出上限更高的模型。');
   let raw;
   if (protocol === 'messages') raw = fragment(payload.content);
   if (protocol === 'chat') raw = fragment(payload.choices?.[0]?.message?.content);

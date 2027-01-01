@@ -68,7 +68,14 @@ export class Thinking {
       back = () => a.dismiss();
     const pane = tint(node('section', 'detailPane'), i);
     const top = node('div', 'spread detailTop');
-    top.append(button('smallLink', '回到我的思考', back, 'ArrowLeft'));
+    top.append(
+      button(
+        'smallLink',
+        matchMedia('(max-width: 820px)').matches ? '回到地图' : '回到我的思考',
+        back,
+        'ArrowLeft'
+      )
+    );
     const exit = button('iconBtn', '', back, 'X');
     exit.setAttribute('aria-label', '关闭引文');
     top.append(exit);
@@ -118,7 +125,7 @@ export class Thinking {
     this.rec.notes.step = n;
     this.actions.save();
     this.render();
-    const first = this.host.querySelector('textarea,h3');
+    const first = this.host.querySelector('textarea') || this.host.querySelector('h3');
     if (first) {
       first.tabIndex = first.tagName === 'TEXTAREA' ? 0 : -1;
       first.focus({ preventScroll: true });
@@ -168,7 +175,7 @@ export class Thinking {
       img.draggable = false;
       main.append(img, node('h3', 'ask', qs[0]));
       if (single || info)
-        main.append(node('p', 'askNote', single ? '文中只写了一方的主张。' : '文中没有明确的立场交锋。'));
+        main.append(node('p', 'askNote', single ? '图中只找到一方的主张。' : '文中没有明确的立场交锋。'));
       const options = node('div', 'choices');
       options.setAttribute('role', 'radiogroup');
       options.setAttribute('aria-label', qs[0]);

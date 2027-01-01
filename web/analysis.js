@@ -66,11 +66,11 @@ export function checkQuotes(doc, map) {
   );
 }
 const stanceRx =
-  /(支持(?![组部团])|赞成|主张|提议|应该|必须|取消|提倡|反对|不应|拒绝|质疑|不赞成|呼吁|明确表示|警告|认为|希望|建议|需要|担心|指出|认为|强调|批评|不妨|不能|同意|不同意|建议|坚持|有条件|只有|如果|\b(?:argues?|support(?:s|ers)?|oppos\w*|believe\w*|should|against|recommend\w*)\b)/i;
+  /(支持(?![组部团]|单位|机构|公司|中心|服务|人员|小组|部门|渠道|平台|方[：:，,]|热线|名单)|赞成|主张|提议|应该|必须|取消|提倡|反对|不应|拒绝|质疑|不赞成|呼吁|明确表示|警告|认为|希望|建议|需要|担心|指出|认为|强调|批评|不妨|不能|同意|不同意|建议|坚持|有条件|只有|如果|\b(?:argues?|support(?:s|ers)?|oppos\w*|believe\w*|should|against|recommend\w*)\b)/i;
 const reasonRx =
   /因为|由于|理由|导致|比如|造成|有助于|使得|意味着|证据|研究|表明|结果|可以|无法|担心|风险|可能|所以|为了|从而|一旦|如果|只有|首先|其次|反而|然而|实际上|\d+%|because|since|reason|evidence|result|example|cause|would|could|if |when /i;
 const positive =
-  /支持(?![组部团])|赞成|赞同|拥护|提倡|同意|主张|呼吁|希望|坚持|提议|提出|要求|建议|认为.*(?:应|能|值得|有必要)|\b(?:supports?|supporters?|favou?rs?|proponents?|advocate[sd]?|recommends?)\b/i;
+  /支持(?![组部团]|单位|机构|公司|中心|服务|人员|小组|部门|渠道|平台|方[：:，,]|热线|名单)|赞成|赞同|拥护|提倡|同意|主张|呼吁|希望|坚持|提议|提出|要求|建议|认为.*(?:应|能|值得|有必要)|\b(?:supports?|supporters?|favou?rs?|proponents?|advocate[sd]?|recommends?)\b/i;
 const negative =
   /反对|拒绝|质疑|不应|不支持|不赞成|不同意|批评|担心|反驳|不允许|不应该|不建议|弊大于利|\b(?:oppose\w*|critics?|skeptics?|against|disagree\w*|should not|shouldn't)\b/i;
 const compromise =
@@ -141,7 +141,7 @@ function explicitType(s) {
   return '';
 }
 const speakerRule =
-  /^(?:不过[，,]|然而[，,]|而|但|同时[，,])?([\u3400-\u9fffA-Za-z0-9· ]{1,19}?)(?:则|却|也|明确)?(?:认为|不同意|反对|不赞成|不支持|不建议|赞成|表示|提出|提议|要求|呼吁|建议|支持(?![组部团])|希望|主张|担心|强调|指出|质疑|说[：:]?)/;
+  /^(?:不过[，,]|然而[，,]|而|但|同时[，,])?([\u3400-\u9fffA-Za-z0-9· ]{1,19}?)(?:则|却|也|明确)?(?:认为|不同意|反对|不赞成|不支持|不建议|赞成|表示|提出|提议|要求|呼吁|建议|支持(?![组部团]|单位|机构|公司|中心|服务|人员|小组|部门|渠道|平台|方[：:，,]|热线|名单)|希望|主张|担心|强调|指出|质疑|说[：:]?)/;
 const pronoun = /^(?:他|她|它|他俩|她俩|他们|她们|它们|该方|其|对方|这|这就|并且|这也|这意味着)$/;
 function extractSpeaker(s) {
   const v = s.match(speakerRule);
@@ -174,17 +174,19 @@ function conclusionSide(u) {
 }
 const questionEnding = /[?？][”’」』）)"\]]*$/;
 const markedVoice =
-  /(?:[另这]一方|反对者|支持者|正方|反方|质疑者|争论双方|批评者|有人|人们|他们|她们|一派|一方|专家|教师|家长|学生|老师|同学|员工|居民|甲方|乙方|代表|团队|工会|部门|(?:[A-Za-z\u4e00-\u9fa5]{1,6})组)(?:们|也|则|却|仍然|明确|坚决|曾|会|公开|一致|更|都|共同|多次)?(?:赞成|同意|反对|支持(?![组部团])|认为|希望|表示|提出|建议|觉得|坚持|主张|说|拒绝|要求|不赞成|不同意|不支持|质疑|强调|担心|指出|：)|(?:一方面|另一派)[^。！？]{0,28}(?:支持|反对)|\b(?:proponents|opponents|critics|supporters|skeptics) (?:claim|argue|warn|say|think|want|suggest|believe)/i;
+  /(?:[另这]一方|反对者|支持者|正方|反方|质疑者|争论双方|批评者|有人|人们|他们|她们|一派|一方|专家|教师|家长|学生|老师|同学|员工|居民|甲方|乙方|代表|团队|工会|部门|(?:[A-Za-z\u4e00-\u9fa5]{1,6})组)(?:们|也|则|却|仍然|明确|坚决|曾|会|公开|一致|更|都|共同|多次)?(?:赞成|同意|反对|支持(?![组部团]|单位|机构|公司|中心|服务|人员|小组|部门|渠道|平台|方[：:，,]|热线|名单)|认为|希望|表示|提出|建议|觉得|坚持|主张|说|拒绝|要求|不赞成|不同意|不支持|质疑|强调|担心|指出|：)|(?:一方面|另一派)[^。！？]{0,28}(?:支持|反对)|\b(?:proponents|opponents|critics|supporters|skeptics) (?:claim|argue|warn|say|think|want|suggest|believe)/i;
 function hasReportedPosition(rows) {
   return rows.some((r) => {
-    if (questionEnding.test(r.s)) return false;
+    if (questionEnding.test(r.s) || descriptiveUse(r.s)) return false;
     if (markedVoice.test(r.s)) return true;
     const speaker = extractSpeaker(r.s);
     return (
       speaker !== '原文' &&
       !pronoun.test(speaker) &&
       !/我|作者|笔者|本人|总结|结论|这个|因此|如果|先|当时|这次|还没|再说/.test(speaker) &&
-      /(?:支持(?![组部团])|反对|认为|主张|赞成|表示|建议|提出|质疑|坚持|不认同)/.test(r.s.slice(0, 20))
+      /(?:支持(?![组部团]|单位|机构|公司|中心|服务|人员|小组|部门|渠道|平台|方[：:，,]|热线|名单)|反对|认为|主张|赞成|表示|建议|提出|质疑|坚持|不认同)/.test(
+        r.s.slice(0, 20)
+      )
     );
   });
 }
@@ -231,12 +233,51 @@ function authorMap(doc, anchor, rows, engine, notes) {
     notes: [...notes, '作者明确给出了结论。地图保留原句及附近的条件和追问，未把不同情形当作不同发言人。'],
   };
 }
-function infoLabel(items, start, count) {
-  const u = items[0],
-    clause = labelWords(u.s).split(/[，。！；、：:?!？|，,]/)[0];
-  if (count > 1 && clause.length >= 4 && clause.length <= 15 && clause.length < Math.min(23, u.s.length * 0.75))
-    return clause;
-  return count > 1 ? '要点 ' + (start + 1) : '原文要点';
+// Use phrases actually present in the selected sentences as navigation labels.
+function infoLabel(items, count) {
+  const generic =
+    /^(?:(?:需要|值得|特别|更|尤其|必须)?(?:注意|强调|指出|说明|关注|提醒|提到|留意)(?:的是|一点)?|换句话说|相对而言|简单来说|除此之外|在此基础上|在此过程中|在这个过程中|在这一过程中|在这种情况下|在这一背景下|另一方面|据介绍|据报道|也就是说|总而言之|与此同时|一方面|另一方面|在我看来|我个人觉得|也正因如此|近期|据悉|事实上|不过|那么|因此|此外|例如|比如|另外|在这里|本次活动|综上所述|\d{1,4}\s*(?:年|月|日|点|次|%|分钟|小时)?)$/i;
+  const candidates = [];
+  for (const [k, u] of items.entries()) {
+    const clauses = labelWords(u.s).split(/[，。！；：:?!？|,]/);
+    for (const [i, clause] of clauses.slice(0, 4).entries()) {
+      const key = clause.trim().replace(/^[（(][一二三四五六七八九十0-9]+[）)]/, '');
+      if (key.length < 4 || key.length > 22 || generic.test(key) || !/\p{L}/u.test(key)) continue;
+      if (
+        /^[a-z\s0-9.'-]+$/i.test(key) &&
+        (/^(?:in|on|at|back in|and|because|if|when|for|so|just|with|as|to|but)\s/i.test(key) ||
+          key.split(/\s+/).length < 3)
+      )
+        continue;
+      if (
+        /^(?:如果|虽然|由于|尽管|作为|在于|而且|即使|当我们|只要|而是|例如|此外|比如|从而|在此|https?|\d+\.)/i.test(
+          key
+        )
+      )
+        continue;
+      if (
+        /(?:意识到|了解到|看到|提到|可见|能够|可能|可以|正是|方面|对于|因为|需要|和|与|向|在|对|提出|认为|进行|了|有关|包括|表示|指出|强调|通过|来说|的|是|以及|提出了|支持单位|等)$/.test(
+          key
+        )
+      )
+        continue;
+      const penalty = (i + k) * 2 + Math.abs(key.length - 10) * 0.45;
+      candidates.push({ key, penalty });
+    }
+  }
+  const preferred = candidates.sort((a, b) => a.penalty - b.penalty)[0]?.key;
+  if (preferred) return preferred;
+  const first = items[0];
+  return count > 1 ? '第 ' + (first.p + 1) + ' 段' : '原文要点';
+}
+// A product capability or an event sponsor is not a participant in a dispute.
+function descriptiveUse(s) {
+  const r = s.trim();
+  if (/(?:反对|不赞成|不同意|质疑|不建议|主张|呼吁|我(?:们)?(?:希望|支持|建议|认为)|[者方]支持)/.test(r))
+    return false;
+  return /(?:技术|平台|软件|工具|系统|产品|应用|服务|设备|浏览器|模型|格式|框架|网站|功能|协议|接口|客户端|版本|[a-z0-9.]{2,})(?:上|中|将|已|均|暂不|还|现已|目前|新增|原生|暂时|可以|默认|直接|同时|完全|并|也|可|不){0,3}支持|(?:技术|人力|服务|资金|经费|大力|鼎力|全力|政策|教育|平台)支持|(?:支持|协办|指导|承办|主办)(?:单位|机构|部门|人员|名单)|(?:报名|技术|申请|入学|作业|资格|质量|系统|使用|硬件|内存|参赛|交付|配置|最低)要求|提供.{0,20}支持|(?:意见|反馈)建议|支持(?:导入|导出|复制|预览|在线|上传|下载|自定义|多种|切换|上传|接入|配置|显示|格式|读取|中文|英文|单击|播放|识别|使用|输入|本地|粘贴|拖拽|分享|编辑|保存|直接|[0-9]+个)|\bsupports?\s+(?:the following|files?|formats?|pdf|markdown|windows|ios|macos|linux|both)\b/i.test(
+    r
+  );
 }
 /** Deliberately conservative free mode: extract original text; never infer a reply or a hidden opponent. */
 export function quickMap(doc) {
@@ -248,9 +289,14 @@ export function quickMap(doc) {
     const u = rows[i],
       type = explicitType(u.s),
       voice = extractSpeaker(u.s);
-    if (/[?？]\s*$/.test(u.s) || /^(参考|注[：:]|资料|说明[：:]|示例|来源|附录)/.test(u.s)) continue;
+    if (
+      descriptiveUse(u.s) ||
+      questionEnding.test(u.s) ||
+      /^(参考|注[：:]|资料|说明[：:]|示例|来源|附录)/.test(u.s)
+    )
+      continue;
     const direct =
-      /反对|不支持|不赞成|主张|支持(?![组部团])|赞成|希望|不同意|提出|提议|建议|要求|呼吁|坚持|质疑|不应|不允许|\b(?:supporters?|critics|opponents|proponents|oppose|support|advocate)\b/i.test(
+      /反对|不支持|不赞成|主张|支持(?![组部团]|单位|机构|公司|中心|服务|人员|小组|部门|渠道|平台|方[：:，,]|热线|名单)|赞成|希望|不同意|提出|提议|建议|要求|呼吁|坚持|质疑|不应|不允许|\b(?:supporters?|critics|opponents|proponents|oppose|support|advocate)\b/i.test(
         u.s.slice(0, 68).split(/[，,]/, 1)[0]
       );
     if (!type && (!direct || voice === '原文')) continue;
@@ -322,16 +368,26 @@ export function quickMap(doc) {
       });
     }
   } else {
-    const sample = groupsEven(rows, Math.min(6, Math.max(2, Math.ceil(rows.length / 4))), weight);
+    const substantial = rows.filter(
+      (r) =>
+        r.key.length >= 6 &&
+        !/^(?:https?:\/\/|阅读原文|点击这里|参考文献|欢迎关注|编辑[：:]|审核[：:]|图文[：:]|文献来源|doi[：:]|来源[：:]|免责声明|特别声明)/i.test(
+          r.s
+        )
+    );
+    const pool = substantial.length >= 3 ? substantial : rows;
+    const sample = groupsEven(pool, Math.min(6, Math.max(2, Math.ceil(pool.length / 4))), weight);
     const groupSize =
       sample.length > 3 ? 2 : new Set(sample.map((u) => u.p)).size < sample.length ? sample.length : 1;
     for (let i = 0; i < sample.length; i += groupSize) {
       const g = sample.slice(i, i + groupSize),
         u = g[0];
+      const first = infoLabel(g, Math.ceil(sample.length / groupSize));
+      const same = sides.some((s) => s.label === first);
       sides.push({
-        label: infoLabel(g, i / groupSize, Math.ceil(sample.length / groupSize)),
+        label: same ? '要点 ' + (i / groupSize + 1) : first,
         speaker: '原文',
-        claim: clip(u.s, 105),
+        claim: clip(g.find((k) => k.s.includes(first))?.s || u.s, 105),
         points: g.map((r) => point(r, clip(labelWords(r.s) || r.s, 32), '原句')),
       });
     }

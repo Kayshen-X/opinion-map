@@ -261,3 +261,19 @@ test('Long articles use bounded sections, preserve citations and do not include 
   assert.ok(!notes.includes('<img'));
   assert.match(notes, /自己核实/);
 });
+
+test('Sponsorship, software capabilities and technical requirements do not imply a stance', () => {
+  for (const text of [
+    '作为本次活动的支持单位，出版社提供了阅读材料。周五，读书会在社区大厅举办。',
+    '该工具支持导入 Markdown 和 PDF 文档。点击文件，然后选择开始。',
+    '报名要求是持本人有效证件。每周一图书馆向所有本区居民开放预约。',
+    '与会代表介绍了产品支持团队。活动在下午两点结束。',
+  ]) {
+    const d = readText(text);
+    const m = quickMap(d);
+    assert.equal(m.mode, 'info', text);
+    assert.ok(checkQuotes(d, m));
+  }
+  const school = readText('学生代表支持延长课间休息。教师反对延长课间休息，担心影响备课。');
+  assert.equal(quickMap(school).mode, 'debate');
+});

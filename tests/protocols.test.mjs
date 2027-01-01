@@ -121,3 +121,15 @@ test('Provider error content is not echoed into the UI and the request is never 
   );
   assert.equal(mock.mock.callCount(), 1);
 });
+
+test('Incomplete provider responses cannot pass as successful model output', () => {
+  assert.throws(() => extractReply({ status: 'incomplete', output_text: 'partial' }, 'responses'), /截断/);
+  assert.throws(
+    () => extractReply({ stop_reason: 'max_tokens', content: [{ type: 'text', text: 'partial' }] }, 'messages'),
+    /截断/
+  );
+  assert.throws(
+    () => extractReply({ choices: [{ finish_reason: 'length', message: { content: 'partial' } }] }, 'chat'),
+    /截断/
+  );
+});

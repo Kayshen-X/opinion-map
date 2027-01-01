@@ -77,6 +77,20 @@ function dismiss() {
   if (phone.matches) mobile('map');
 }
 function updateBanner() {
+  const settingsEntry = document.querySelector('.nav [data-action=settings]');
+  settingsEntry.classList.toggle('usesModel', config.engine !== 'quick');
+  const gateway =
+    config.engine === 'api'
+      ? '当前模型 ' + config.model
+      : config.engine === 'local'
+        ? '本机 Qwen3 4B'
+        : '原句速读';
+  settingsEntry.title = '设置模型和阅读偏好 · ' + gateway;
+  if (rec)
+    $('phoneThink').replaceChildren(
+      document.createTextNode(rec.map.mode === 'debate' ? '我来选边' : '我的思考'),
+      icon('ArrowRight')
+    );
   const { doc: d, map: m, demo: isDemo } = rec;
   $('origin').textContent = clip(d.source, 18);
   $('articleTitle').textContent = m.title;

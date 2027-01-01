@@ -195,5 +195,17 @@ export function initSettings(library, changed) {
     dialog.close();
     if (!$('importDlg').open) toast('设置已保存。' + (config.engine === 'api' ? '密钥只用于本页。' : ''));
   };
+  window.addEventListener('pagehide', () => {
+    cancelTest();
+    $('secret').value = '';
+    config.key = '';
+    if (config.engine === 'api') config.engine = caps.local ? 'local' : 'quick';
+  });
+  window.addEventListener('pageshow', (e) => {
+    if (e.persisted) {
+      if (dialog.open) dialog.close();
+      changed();
+    }
+  });
   return open;
 }

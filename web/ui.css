@@ -813,3 +813,19 @@ a {
     scroll-behavior: auto !important;
   }
 }
+
+.navitem.usesModel {
+  position: relative;
+}
+.navitem.usesModel::after {
+  content: '';
+  display: block;
+  position: absolute;
+  right: -6px;
+  top: 4px;
+  width: 8px;
+  height: 8px;
+  background: var(--blue);
+  box-shadow: 0 0 0 2px #fff;
+  border-radius: 50%;
+}
